@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Exams & Academics{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Academic Management</h4><p class="text-muted small mb-0">Manage examinations, internal marks, lab records & semester results.</p></div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('academics.marks') }}" class="btn btn-royal btn-sm"><i class="bi bi-pencil-square me-1"></i>Enter / Edit Marks</a>
+    <a href="{{ url_for('academics.results') }}" class="btn btn-soft btn-sm"><i class="bi bi-award me-1"></i>Student Results</a>
+    {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+      <button class="btn btn-navy btn-sm" data-bs-toggle="modal" data-bs-target="#addExamModal"><i class="bi bi-plus-lg me-1"></i>New Exam</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for e in exams %}
+  <div class="col-md-6">
+    <div class="en-card en-card-hover p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <h6 class="fw-bold mb-0">{{ e.name }}</h6>
+        <span class="en-pill pill-blue">{{ e.exam_type }}</span>
+      </div>
+      <div class="small text-muted mb-2">Sem {{ e.semester_no }} &bull; AY {{ e.ay_code }} &bull; {{ e.start_date or 'TBA' }} to {{ e.end_date or 'TBA' }}</div>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small fw-semibold">{{ e.marks_count }} mark record(s)</span>
+        <a href="{{ url_for('academics.marks', exam_id=e.id) }}" class="btn btn-sm btn-soft">Open Marks</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="addExamModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('academics.add_exam') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Schedule Examination</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-12"><label class="form-label small fw-semibold">Exam Name *</label><input name="name" class="form-control" required placeholder="Unit Test II (Mid-2)"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Type</label><select name="exam_type" class="form-select"><option>Internal</option><option>Assignment</option><option>Practical</option><option>Semester</option></select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Max Marks</label><input type="number" name="max_marks" value="100" class="form-control"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Semester</label><select name="semester_id" class="form-select">{% for s in semesters %}<option value="{{ s.id }}" {% if s.number==3 %}selected{% endif %}>Sem {{ s.number }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Academic Year</label><select name="academic_year_id" class="form-select">{% for a in academic_years %}<option value="{{ a.id }}">{{ a.code }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Start Date</label><input type="date" name="start_date" class="form-control"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">End Date</label><input type="date" name="end_date" class="form-control"></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Create Exam</button></div>
+  </form>
+</div></div></div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Search Results{% endblock %}
+{% block content %}
+<div class="mb-4"><h4 class="fw-bold mb-0">Search Results for “{{ q }}”</h4></div>
+<div class="row g-4">
+  {% if results.students %}<div class="col-md-6"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Students</h6></div><div class="list-group list-group-flush">{% for s in results.students %}<a href="{{ url_for('students.profile', student_id=s.id) }}" class="list-group-item list-group-item-action small"><b>{{ s.roll_no }}</b> — {{ s.full_name }} ({{ s.branch }}-{{ s.section }})</a>{% endfor %}</div></div></div>{% endif %}
+  {% if results.faculty %}<div class="col-md-6"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Faculty</h6></div><div class="list-group list-group-flush">{% for f in results.faculty %}<a href="{{ url_for('faculty.profile', faculty_id=f.id) }}" class="list-group-item list-group-item-action small"><b>{{ f.faculty_uid }}</b> — {{ f.full_name }} ({{ f.designation }})</a>{% endfor %}</div></div></div>{% endif %}
+  {% if results.subjects %}<div class="col-md-6"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Subjects</h6></div><div class="list-group list-group-flush">{% for s in results.subjects %}<div class="list-group-item small"><b>{{ s.code }}</b> — {{ s.name }} ({{ s.subject_type }})</div>{% endfor %}</div></div></div>{% endif %}
+  {% if results.notices %}<div class="col-md-6"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Notices</h6></div><div class="list-group list-group-flush">{% for n in results.notices %}<a href="{{ url_for('notices.index') }}" class="list-group-item list-group-item-action small"><b>{{ n.category }}:</b> {{ n.title }}</a>{% endfor %}</div></div></div>{% endif %}
+  {% if results.grievances %}<div class="col-md-6"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Grievances</h6></div><div class="list-group list-group-flush">{% for g in results.grievances %}<a href="{{ url_for('grievances.index') }}" class="list-group-item list-group-item-action small"><b>{{ g.ticket_id }}</b> — {{ g.subject }} ({{ g.status }})</a>{% endfor %}</div></div></div>{% endif %}
+  {% if not (results.students or results.faculty or results.subjects or results.notices or results.grievances) %}
+    <div class="col-12"><div class="en-card en-empty"><i class="bi bi-search"></i><p>No matching records found for “{{ q }}”.</p></div></div>
+  {% endif %}
+</div>
+{% endblock %}

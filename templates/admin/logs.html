@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0">Security &amp; Payment Audit Logs</h4>
+    <p class="text-muted small mb-0">{% if current_user.role_name == 'hod' %}Branch-scoped audit trail for {{ current_user.branch_code or current_user.department_code }}.{% else %}Complete audit log of Super Admin, HOD, RBAC, branch &amp; payment gateway activities.{% endif %}</p>
+  </div>
+  <form method="get"><select name="module" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">All Modules</option>{% for m in modules %}<option value="{{ m }}" {% if module_filter==m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></form>
+</div>
+<div class="en-card"><div class="table-responsive"><table class="en-table">
+  <thead><tr><th>Timestamp</th><th>User / Role</th><th>Branch</th><th>Module</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+  <tbody>
+    {% for l in logs %}
+      <tr>
+        <td class="small text-muted text-nowrap">{{ l.created_at }}</td>
+        <td class="small"><b>{{ l.username }}</b><div class="text-muted">{{ l.role_name }}</div></td>
+        <td><span class="en-pill pill-blue">{{ l.branch_code or 'Global' }}</span></td>
+        <td><span class="en-pill pill-slate">{{ l.module }}</span></td>
+        <td class="fw-bold small">{{ l.action }}</td>
+        <td class="small">{{ l.details }}</td>
+        <td class="small text-muted">{{ l.ip_address }}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="text-center text-muted py-4">No audit entries found.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

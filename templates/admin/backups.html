@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Backups & Restore{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Database Backups & Restore</h4><p class="text-muted small mb-0">Create hot SQLite snapshots safely inside <code>database/backups/</code>.</p></div>
+  <form method="post" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="label" class="form-control form-control-sm" placeholder="snapshot-label" value="manual">
+    <button type="submit" class="btn btn-royal btn-sm text-nowrap"><i class="bi bi-cloud-plus me-1"></i>Create Backup</button>
+  </form>
+</div>
+<div class="en-card"><div class="table-responsive"><table class="en-table">
+  <thead><tr><th>Backup Filename</th><th>Size</th><th>Created At</th><th class="text-end">Actions</th></tr></thead>
+  <tbody>
+    {% for b in backups %}
+      <tr>
+        <td class="fw-bold">{{ b.filename }}</td>
+        <td>{{ b.size_kb }} KB</td>
+        <td class="small text-muted">{{ b.created_at }}</td>
+        <td class="text-end">
+          {% if current_user.role_name == 'super_admin' %}
+            <a href="{{ url_for('admin.download_backup', filename=b.filename) }}" class="btn btn-sm btn-soft py-1 px-2">Download</a>
+            <form method="post" action="{{ url_for('admin.restore_db_backup', filename=b.filename) }}" class="d-inline" onsubmit="return confirm('Restore this backup? Current DB will be snapshotted first.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline-warning py-1 px-2">Restore</button>
+            </form>
+            <form method="post" action="{{ url_for('admin.remove_backup', filename=b.filename) }}" class="d-inline" onsubmit="return confirm('Delete backup permanently?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline-danger py-1 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="4"><div class="en-empty"><i class="bi bi-database"></i>No backups created yet. Click "Create Backup" above.</div></td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

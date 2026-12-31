@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: edunexa-flask
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: EDUNEXA_HTTPS
+        value: "1"
+      - key: EDUNEXA_DEMO_HINTS
+        value: "0"
+      - key: EDUNEXA_SECRET_KEY
+        generateValue: true
+      - key: EDUNEXA_BIOMETRIC_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+      - key: FIREBASE_AUTO_REGISTER_STUDENTS
+        value: "1"
+      - key: PAYMENT_GATEWAY_PROVIDER
+        value: "auto"
+      - key: UPI_MERCHANT_VPA
+        sync: false
+      - key: UPI_MERCHANT_NAME
+        value: "EduNexa Polytechnic"
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

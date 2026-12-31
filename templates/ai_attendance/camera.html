@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Live AI Attendance Scanner{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Live AI Face Attendance Scanner</h4><p class="text-muted small mb-0">Matches include confidence scores. Uncertain faces always require manual verification.</p></div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('attendance.mark') }}" class="btn btn-soft btn-sm"><i class="bi bi-check2-square me-1"></i>Manual Attendance Fallback</a>
+    <a href="{{ url_for('ai_attendance.index') }}" class="btn btn-outline-secondary btn-sm rounded-3">Back</a>
+  </div>
+</div>
+
+<!-- Session Controls -->
+<div class="en-card p-3 mb-4"><div class="row g-2 align-items-end">
+  <div class="col-md-5"><label class="form-label small fw-semibold mb-1">Subject</label><select id="scanSubject" class="form-select form-select-sm">{% for s in subjects %}<option value="{{ s.id }}">{{ s.code }} — {{ s.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Date</label><input type="date" id="scanDate" value="{{ today }}" class="form-control form-control-sm"></div>
+  <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Period</label><select id="scanPeriod" class="form-select form-select-sm">{% for p in range(1,8) %}<option value="{{ p }}">Period {{ p }}</option>{% endfor %}</select></div>
+</div></div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="en-card p-3">
+      <div class="ai-stage mb-3"><video id="scanVideo" autoplay playsinline muted></video></div>
+      <div id="scanCamStatus" class="small text-muted mb-2">Start camera to scan or upload a test classroom snapshot.</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-navy btn-sm" onclick="EduAICamera.startCamera(scanVideo, scanCamStatus)"><i class="bi bi-camera-video me-1"></i>Start Camera</button>
+        <button type="button" class="btn btn-royal btn-sm" onclick="scanFrame()"><i class="bi bi-upc-scan me-1"></i>Detect & Match Face</button>
+        <label class="btn btn-soft btn-sm mb-0"><i class="bi bi-image me-1"></i>Test Photo<input type="file" accept="image/*" hidden onchange="scanUploaded(this.files[0])"></label>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="en-card h-100">
+      <div class="en-card-head"><h6 class="en-card-title">Detection & Verification Queue</h6></div>
+      <div class="en-card-body" id="matchResults">
+        <div class="en-empty py-4"><i class="bi bi-camera"></i><p class="small mb-0">No scan performed yet. Detected faces will appear here with confidence scores and manual verify buttons.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manual quick fallback -->
+<div class="en-card p-3 mt-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-7"><label class="form-label small fw-semibold mb-1">Quick Manual Verification Fallback</label><select id="manualStudent" class="form-select form-select-sm">{% for s in students %}<option value="{{ s.id }}">{{ s.roll_no }} — {{ s.full_name }} ({{ s.branch }})</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Status</label><select id="manualStatus" class="form-select form-select-sm"><option>Present</option><option>Late</option><option>Absent</option></select></div>
+    <div class="col-md-2"><button type="button" class="btn btn-navy btn-sm w-100" onclick="recordManualFallback()">Record</button></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai_camera.js') }}"></script>
+<script>
+const scanVideo = document.getElementById("scanVideo");
+const scanCamStatus = document.getElementById("scanCamStatus");
+
+async function processDataUrl(dataUrl) {
+  const out = document.getElementById("matchResults");
+  out.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary spinner-border-sm me-2"></div>Analyzing face with OpenCV Haar + LBPH…</div>';
+  const r = await enPostJson("/ai-attendance/api/recognize", { image: dataUrl });
+  if (!r.ok) { out.innerHTML = `<div class="alert alert-danger small">${r.data.error}</div>`; return; }
+  if (!r.data.faces_detected) { out.innerHTML = `<div class="alert alert-warning small">${r.data.message || "No faces detected."}</div>`; return; }
+
+  out.innerHTML = r.data.matches.map((m) => {
+    if (m.match_level === "high_confidence" && m.student_id) {
+      return `<div class="p-3 rounded-3 border border-success bg-success bg-opacity-10 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+          <div><div class="fw-bold">${m.full_name}</div><small class="text-muted">${m.roll_no} &bull; Confidence: <b>${m.confidence}%</b> (dist ${m.distance})</small></div>
+          <button class="btn btn-sm btn-success" onclick="recordMatch(${m.student_id}, ${m.confidence}, false)">Confirm Present</button>
+        </div></div>`;
+    } else if (m.match_level === "uncertain" && m.student_id) {
+      return `<div class="p-3 rounded-3 border border-warning bg-warning bg-opacity-10 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+          <div><div class="fw-bold">${m.full_name} <span class="badge bg-warning text-dark">Uncertain</span></div><small class="text-muted">Confidence ${m.confidence}% — Manual verification required before marking.</small></div>
+          <button class="btn btn-sm btn-warning" onclick="recordMatch(${m.student_id}, ${m.confidence}, true)">Manually Verify & Mark</button>
+        </div></div>`;
+    }
+    return `<div class="p-3 rounded-3 border border-danger bg-danger bg-opacity-10 mb-2">
+      <div class="fw-bold text-danger">Unknown / Unenrolled Face</div>
+      <small class="text-muted">Not auto-marked. Use manual fallback below or enroll student with consent.</small></div>`;
+  }).join("");
+}
+
+function scanFrame() {
+  if (!scanVideo.videoWidth) { showToast("Start the camera first or upload a test photo.", "warning"); return; }
+  processDataUrl(EduAICamera.grabFrame(scanVideo));
+}
+function scanUploaded(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => processDataUrl(e.target.result);
+  reader.readAsDataURL(file);
+}
+
+async function recordMatch(studentId, confidence, manualVerify) {
+  const payload = {
+    student_id: studentId,
+    subject_id: Number(document.getElementById("scanSubject").value),
+    class_date: document.getElementById("scanDate").value,
+    period_no: Number(document.getElementById("scanPeriod").value),
+    status: "Present",
+    source: "AI-Face",
+    confidence: confidence,
+    manually_verified: manualVerify,
+  };
+  if (!navigator.onLine) {
+    EduOfflineQueue.enqueue(payload);
+    showToast("Offline: attendance buffered safely for sync.", "info");
+    return;
+  }
+  const r = await enPostJson("/ai-attendance/api/record", payload);
+  showToast(r.ok ? "Attendance recorded & verified!" : (r.data.error || "Failed."), r.ok ? "success" : "danger");
+}
+
+async function recordManualFallback() {
+  const payload = {
+    student_id: Number(document.getElementById("manualStudent").value),
+    subject_id: Number(document.getElementById("scanSubject").value),
+    class_date: document.getElementById("scanDate").value,
+    period_no: Number(document.getElementById("scanPeriod").value),
+    status: document.getElementById("manualStatus").value,
+    source: "Manual-Fallback",
+    manually_verified: true,
+  };
+  const r = await enPostJson("/ai-attendance/api/record", payload);
+  showToast(r.ok ? "Manual fallback attendance saved." : "Error saving.", r.ok ? "success" : "danger");
+}
+</script>
+{% endblock %}

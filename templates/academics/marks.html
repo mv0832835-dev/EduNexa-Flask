@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Internal & Lab Marks{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Internal, Practical & Lab Marks</h4><p class="text-muted small mb-0">Totals, percentages, grades & pass/fail calculated automatically.</p></div>
+  <a href="{{ url_for('reports.download', report_type='marks', format='xlsx') }}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</a>
+</div>
+
+<form method="post" class="en-card p-4 mb-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <h6 class="fw-bold mb-3">Record / Update Student Marks</h6>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label small fw-semibold">Student</label><select name="student_id" class="form-select form-select-sm">{% for s in students %}<option value="{{ s.id }}">{{ s.roll_no }} — {{ s.full_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold">Subject</label><select name="subject_id" class="form-select form-select-sm">{% for sub in subjects %}<option value="{{ sub.id }}" {% if subj_filter==sub.id|string %}selected{% endif %}>{{ sub.code }} — {{ sub.name[:26] }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold">Examination</label><select name="examination_id" class="form-select form-select-sm">{% for e in exams %}<option value="{{ e.id }}" {% if exam_filter==e.id|string %}selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Internal (/20)</label><input type="number" step="0.5" max="20" min="0" name="internal_score" value="18" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Assignment (/10)</label><input type="number" step="0.5" max="10" min="0" name="assignment_score" value="9" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Practical (/10)</label><input type="number" step="0.5" max="10" min="0" name="practical_score" value="8" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Lab Record (/10)</label><input type="number" step="0.5" max="10" min="0" name="lab_record_score" value="9" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">External (/60)</label><input type="number" step="0.5" max="60" min="0" name="external_score" value="44" class="form-control form-control-sm"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Max Total</label><input type="number" name="max_total" value="100" class="form-control form-control-sm"></div>
+    <div class="col-12 text-end"><button type="submit" class="btn btn-royal btn-sm"><i class="bi bi-calculator me-1"></i>Save & Auto-Calculate</button></div>
+  </div>
+</form>
+
+<div class="en-card"><div class="table-responsive"><table class="en-table">
+  <thead><tr><th>Roll No</th><th>Student</th><th>Subject</th><th>Exam</th><th>Int</th><th>Asgn</th><th>Prac/Lab</th><th>Ext</th><th>Total</th><th>%</th><th>Grade</th></tr></thead>
+  <tbody>
+    {% for r in records %}
+      <tr>
+        <td class="fw-bold">{{ r.roll_no }}</td><td>{{ r.full_name }}</td><td><span class="en-pill pill-blue">{{ r.subject_code }}</span></td>
+        <td class="small">{{ r.exam_name }}</td><td>{{ r.internal_score }}</td><td>{{ r.assignment_score }}</td>
+        <td>{{ r.practical_score }}/{{ r.lab_record_score }}</td><td>{{ r.external_score }}</td>
+        <td class="fw-bold">{{ r.total_score }}/{{ r.max_total|int }}</td><td>{{ r.percentage }}%</td>
+        <td><span class="en-pill {% if r.status=='Pass' %}pill-green{% else %}pill-red{% endif %}">{{ r.grade }}</span></td>
+      </tr>
+    {% else %}<tr><td colspan="11" class="text-center text-muted py-4">No marks found.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Holidays Calendar{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0"><i class="bi bi-calendar-heart text-primary me-2"></i>Academic Holidays Calendar</h4><p class="text-muted small mb-0">Official AP Polytechnic festivals, national holidays & campus closures.</p></div>
+  {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+    <button class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#addHolidayModal"><i class="bi bi-plus-lg me-1"></i>Add Holiday</button>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  {% for h in holidays %}
+  <div class="col-md-6 col-xl-4">
+    <div class="en-card en-card-hover p-3 h-100 d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="en-pill {% if h.category=='National' %}pill-green{% else %}pill-amber{% endif %}">{{ h.category }}</span>
+          <small class="fw-bold text-primary">{{ h.holiday_date }}</small>
+        </div>
+        <h6 class="fw-bold mb-1">{{ h.title }}</h6>
+        <p class="small text-muted mb-0">{{ h.description or 'Campus holiday' }}</p>
+      </div>
+      {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-link text-primary p-0" data-bs-toggle="modal" data-bs-target="#editHol{{ h.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+          <form method="post" action="{{ url_for('holidays.delete_holiday', holiday_id=h.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-link text-danger p-0" title="Remove"><i class="bi bi-trash"></i></button></form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+  <div class="modal fade" id="editHol{{ h.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('holidays.edit_holiday', holiday_id=h.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">Edit Holiday</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-3">
+        <div class="col-12"><label class="form-label small fw-semibold">Holiday Name *</label><input name="title" value="{{ h.title }}" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold">Date *</label><input type="date" name="holiday_date" value="{{ h.holiday_date }}" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select">{% for c in ['Festival','National','Academic Break'] %}<option {% if h.category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label small fw-semibold">Description</label><input name="description" value="{{ h.description }}" class="form-control"></div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Update Holiday</button></div>
+    </form>
+  </div></div></div>
+  {% endif %}
+  {% else %}<div class="col-12"><div class="en-card en-empty"><i class="bi bi-calendar-x"></i>No holidays listed yet.</div></div>{% endfor %}
+</div>
+
+{% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+<div class="modal fade" id="addHolidayModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Campus Holiday</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-12"><label class="form-label small fw-semibold">Holiday Name *</label><input name="title" class="form-control" required placeholder="e.g. Sri Rama Navami"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Date *</label><input type="date" name="holiday_date" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select"><option>Festival</option><option>National</option><option>Academic Break</option></select></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Description</label><input name="description" class="form-control"></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Add Holiday</button></div>
+  </form>
+</div></div></div>
+{% endif %}
+{% endblock %}

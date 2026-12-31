@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}QR Payments & Transactions{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-qr-code-scan text-primary me-2"></i>QR Payments &amp; Transaction Ledger</h4>
+    <p class="text-muted small mb-0">
+      {% if current_user.role_name == 'hod' %}
+        Branch-scoped payment monitoring for <strong>{{ current_user.branch_name or current_user.department_name }}</strong>
+      {% elif current_user.role_name in ('super_admin', 'college_admin') %}
+        Real-time multi-branch UPI QR collections, webhook verification status &amp; downloadable reports
+      {% else %}
+        Pay campus fees via dynamic UPI QR code &amp; download verified receipts
+      {% endif %}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+      <a href="{{ url_for('payments.export_payments', fmt='pdf', branch_id=effective_branch or '', status=status_filter) }}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+      <a href="{{ url_for('payments.export_payments', fmt='xlsx', branch_id=effective_branch or '', status=status_filter) }}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+      <a href="{{ url_for('payments.export_payments', fmt='csv', branch_id=effective_branch or '', status=status_filter) }}" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+    {% endif %}
+    <button type="button" class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#newQuickPayModal"><i class="bi bi-qr-code me-1"></i>Pay Now</button>
+  </div>
+</div>
+
+<!-- Gateway Configuration Notice (never exposes secrets!) -->
+{% if current_user.role_name == 'super_admin' %}
+<div class="alert {% if gateway.live_verification_ready %}alert-success{% else %}alert-warning{% endif %} border-0 shadow-sm rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 py-2 px-3 small">
+  <div>
+    <i class="bi bi-shield-lock-fill me-1"></i>
+    <strong>Gateway Mode:</strong> <code>{{ gateway.provider }}</code> &bull;
+    Razorpay API: <strong>{{ 'Ready' if gateway.razorpay_api_ready else 'Not configured' }}</strong> &bull;
+    Webhook HMAC: <strong>{{ 'Configured' if (gateway.razorpay_webhook_ready or gateway.generic_webhook_ready) else 'Not configured' }}</strong> &bull;
+    UPI VPA: <strong>{{ gateway.merchant_vpa if gateway.merchant_vpa_configured else 'Not set' }}</strong>
+  </div>
+  <a href="{{ url_for('admin.settings') }}" class="btn btn-sm btn-outline-dark py-0 px-2">Configure Gateway</a>
+</div>
+{% endif %}
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Total Collections</div><div class="en-stat-val text-success">₹{{ "{:,.0f}".format(metrics.total_collected) }}</div></div><div class="en-stat-icon en-bg-green"><i class="bi bi-cash-stack"></i></div></div></div>
+  {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Today's Collections</div><div class="en-stat-val text-primary">₹{{ "{:,.0f}".format(metrics.today_collected) }}</div><small class="text-muted">{{ metrics.today_count }} txn(s) today</small></div><div class="en-stat-icon en-bg-blue"><i class="bi bi-calendar-event-fill"></i></div></div></div>
+  {% endif %}
+  <div class="col-6 col-xl-2"><div class="en-card en-stat"><div><div class="en-stat-label">Successful</div><div class="en-stat-val text-success">{{ metrics.success_count }}</div></div><div class="en-stat-icon en-bg-green"><i class="bi bi-check2-circle"></i></div></div></div>
+  <div class="col-6 col-xl-2"><div class="en-card en-stat"><div><div class="en-stat-label">Pending</div><div class="en-stat-val text-warning">{{ metrics.pending_count }}</div></div><div class="en-stat-icon en-bg-amber"><i class="bi bi-hourglass-split"></i></div></div></div>
+  <div class="col-6 col-xl-2"><div class="en-card en-stat"><div><div class="en-stat-label">Failed</div><div class="en-stat-val text-danger">{{ metrics.failed_count }}</div></div><div class="en-stat-icon en-bg-red"><i class="bi bi-x-circle-fill"></i></div></div></div>
+</div>
+
+<!-- Pending Dues Quick Pay for Student/Parent -->
+{% if unpaid_fees %}
+<div class="en-card mb-4">
+  <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Pending Fee Dues — Pay via Dynamic UPI QR</h6></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Title</th><th>Due Date</th><th>Total</th><th>Paid</th><th>Balance</th><th class="text-end">Action</th></tr></thead>
+    <tbody>
+      {% for f in unpaid_fees %}
+        {% set bal = f.total_amount - f.paid_amount %}
+        <tr>
+          <td class="fw-semibold">{{ f.title }}</td>
+          <td class="small">{{ f.due_date }}</td>
+          <td>₹{{ "{:,.2f}".format(f.total_amount) }}</td>
+          <td class="text-success">₹{{ "{:,.2f}".format(f.paid_amount) }}</td>
+          <td class="fw-bold text-danger">₹{{ "{:,.2f}".format(bal) }}</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-royal btn-sm"
+              onclick='window.openQrPaymentModal({ feeHeadId: {{ f.id }}, amount: {{ bal|round(2) }}, description: {{ f.title|tojson }}, reloadOnClose: true })'>
+              <i class="bi bi-qr-code-scan me-1"></i>Pay Now
+            </button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<!-- Filter Bar -->
+{% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+<form method="get" class="en-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Search Ref / Payer / UTR</label><input name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="PAY-..., UTR..., Student name"></div>
+    {% if current_user.role_name in ('super_admin', 'college_admin') %}
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Branch</label><select name="branch_id" class="form-select form-select-sm"><option value="">All Branches</option>{% for b in branches %}<option value="{{ b.id }}" {% if effective_branch == b.id %}selected{% endif %}>{{ b.code }} — {{ b.short_name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Status</label><select name="status" class="form-select form-select-sm"><option value="">All Statuses</option><option value="SUCCESS" {% if status_filter=='SUCCESS' %}selected{% endif %}>SUCCESS</option><option value="PENDING" {% if status_filter=='PENDING' %}selected{% endif %}>PENDING</option><option value="FAILED" {% if status_filter=='FAILED' %}selected{% endif %}>FAILED</option></select></div>
+    <div class="col-md-2"><button class="btn btn-royal btn-sm w-100">Filter</button></div>
+  </div>
+</form>
+{% endif %}
+
+<!-- Transactions Table -->
+<div class="en-card mb-4">
+  <div class="en-card-head"><h6 class="en-card-title">Payment &amp; Gateway Transaction History</h6><span class="small text-muted">{{ payments|length }} record(s)</span></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Payment Ref / Txn</th><th>Branch</th><th>Payer</th><th>Description</th><th>Amount</th><th>Status</th><th>Gateway / UTR</th><th>Date</th><th class="text-end">Action</th></tr></thead>
+    <tbody>
+      {% for p in payments %}
+        <tr>
+          <td><div class="fw-bold font-monospace small">{{ p.payment_ref }}</div><small class="text-muted font-monospace">{{ p.txn_ref or '-' }}</small></td>
+          <td><span class="en-pill pill-blue">{{ p.branch_code }}</span></td>
+          <td><div class="fw-semibold">{{ p.payer_name }}</div>{% if p.roll_no %}<small class="text-muted">{{ p.roll_no }}</small>{% endif %}</td>
+          <td class="small">{{ p.description }}</td>
+          <td class="fw-bold">₹{{ "{:,.2f}".format(p.amount) }}</td>
+          <td>
+            <span class="en-pill {% if p.status=='SUCCESS' %}pill-green{% elif p.status=='FAILED' %}pill-red{% else %}pill-amber{% endif %}">{{ p.status }}</span>
+            {% if p.verified_via %}<div class="text-muted" style="font-size:.68rem;">via {{ p.verified_via }}</div>{% endif %}
+          </td>
+          <td class="small font-monospace">{{ p.utr_number or p.gateway_payment_id or '-' }}{% if p.failure_reason %}<div class="text-danger font-sans" style="font-size:.7rem;">{{ p.failure_reason[:40] }}</div>{% endif %}</td>
+          <td class="small text-muted">{{ (p.paid_at or p.created_at)[:16] }}</td>
+          <td class="text-end text-nowrap">
+            {% if p.status == 'SUCCESS' and p.receipt_id %}
+              <a href="{{ url_for('payments.receipt_view', receipt_id=p.receipt_id) }}" class="btn btn-sm btn-soft py-1 px-2" title="View Receipt"><i class="bi bi-receipt"></i></a>
+              <a href="{{ url_for('payments.receipt_pdf', receipt_id=p.receipt_id) }}" class="btn btn-sm btn-outline-success py-1 px-2" title="Download PDF"><i class="bi bi-download"></i></a>
+            {% elif p.status == 'PENDING' %}
+              <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2"
+                onclick='window.openQrPaymentModal({ feeHeadId: {{ p.fee_head_id or "null" }}, branchId: {{ p.branch_id }}, amount: {{ p.amount|round(2) }}, description: {{ p.description|tojson }}, reloadOnClose: true })'>
+                <i class="bi bi-qr-code me-1"></i>View QR
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="9" class="text-center text-muted py-4">No payments found matching the selected filters.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<!-- Quick Pay Initiation Modal -->
+<div class="modal fade" id="newQuickPayModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title fw-bold"><i class="bi bi-qr-code-scan me-2 text-primary"></i>New Dynamic QR Payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body row g-3">
+    <div class="col-12">
+      <label class="form-label small fw-semibold">Branch *</label>
+      <select id="qpBranchId" class="form-select">
+        {% for b in branches %}<option value="{{ b.id }}">{{ b.code }} — {{ b.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Amount (₹) *</label><input type="number" step="0.01" min="1" id="qpAmount" class="form-control" value="100" required></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Purpose *</label><input id="qpDesc" class="form-control" value="Campus Examination / Service Fee" required></div>
+    <div class="col-12"><div class="small text-muted"><i class="bi bi-shield-check me-1"></i>A unique transaction ID and dynamic UPI QR code will be created. Status remains <b>PENDING</b> until verified by the payment gateway webhook/API.</div></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-royal" onclick="launchQuickPay()"><i class="bi bi-qr-code me-1"></i>Generate QR &amp; Pay Now</button>
+  </div>
+</div></div></div>
+
+<script>
+function launchQuickPay() {
+  const bid = Number(document.getElementById("qpBranchId").value || 0);
+  const amt = Number(document.getElementById("qpAmount").value || 0);
+  const desc = document.getElementById("qpDesc").value.trim() || "Campus Fee Payment";
+  const m = bootstrap.Modal.getInstance(document.getElementById("newQuickPayModal"));
+  if (m) m.hide();
+  window.openQrPaymentModal({ branchId: bid, amount: amt, description: desc, reloadOnClose: true });
+}
+</script>
+{% endblock %}

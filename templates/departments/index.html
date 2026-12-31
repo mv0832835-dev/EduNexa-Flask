@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Departments & Subjects{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Departments, Semesters & Subjects</h4><p class="text-muted small mb-0">Configure institutional academic structure.</p></div>
+  <div class="d-flex gap-2">
+    {% if current_user.role_name in ('super_admin', 'college_admin') %}
+      <button class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#addDeptModal"><i class="bi bi-building-add me-1"></i>Add Department</button>
+    {% endif %}
+    {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+      <button class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#addSubjectModal"><i class="bi bi-plus-lg me-1"></i>Add Subject</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for d in departments %}
+  <div class="col-md-6 col-xl-4">
+    <div class="en-card en-card-hover p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="en-pill pill-blue">{{ d.code }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-muted">{{ d.student_count }} students</span>
+          {% if current_user.role_name in ('super_admin', 'college_admin') %}
+            <button type="button" class="btn btn-sm btn-link text-primary p-0" data-bs-toggle="modal" data-bs-target="#editDept{{ d.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+          {% endif %}
+        </div>
+      </div>
+      <h6 class="fw-bold mb-1">{{ d.name }}</h6>
+      <div class="small text-muted mb-2">HOD: {{ d.hod_name or 'TBA' }}</div>
+      <div class="d-flex gap-2 small"><span class="en-pill pill-slate">{{ d.faculty_count }} Faculty</span><span class="en-pill pill-slate">{{ d.subject_count }} Subjects</span></div>
+    </div>
+  </div>
+  {% if current_user.role_name in ('super_admin', 'college_admin') %}
+  <div class="modal fade" id="editDept{{ d.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('departments.edit_department', dept_id=d.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">Edit Department — {{ d.code }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-3">
+        <div class="col-md-5"><label class="form-label small fw-semibold">Short Name</label><input name="short_name" value="{{ d.short_name }}" class="form-control" required></div>
+        <div class="col-md-7"><label class="form-label small fw-semibold">HOD Name</label><input name="hod_name" value="{{ d.hod_name }}" class="form-control"></div>
+        <div class="col-12"><label class="form-label small fw-semibold">Full Name</label><input name="name" value="{{ d.name }}" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold">Email</label><input name="email" value="{{ d.email }}" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label small fw-semibold">Phone</label><input name="phone" value="{{ d.phone }}" class="form-control"></div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Update Department</button></div>
+    </form>
+  </div></div></div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<div class="en-card">
+  <div class="en-card-head"><h6 class="en-card-title">Subject Allocation Catalog</h6></div>
+  <div class="table-responsive"><table class="en-table"><thead><tr><th>Code</th><th>Subject Name</th><th>Dept</th><th>Sem</th><th>Type</th><th>Faculty</th><th>Credits</th><th class="text-end">Edit</th></tr></thead><tbody>
+    {% for s in subjects %}
+      <tr>
+        <td class="fw-bold">{{ s.code }}</td><td>{{ s.name }}</td><td><span class="en-pill pill-blue">{{ s.dept_code }}</span></td><td>Sem {{ s.semester_no }}</td><td><span class="en-pill {% if s.subject_type=='Lab' %}pill-amber{% else %}pill-slate{% endif %}">{{ s.subject_type }}</span></td><td class="small">{{ s.faculty_name or 'Unassigned' }}</td><td>{{ s.credits }}</td>
+        <td class="text-end">
+          {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+            <button type="button" class="btn btn-sm btn-soft py-0 px-2" data-bs-toggle="modal" data-bs-target="#editSubj{{ s.id }}"><i class="bi bi-pencil"></i></button>
+            <div class="modal fade text-start" id="editSubj{{ s.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+              <form method="post" action="{{ url_for('departments.edit_subject', subject_id=s.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header"><h6 class="modal-title fw-bold">Edit Subject — {{ s.code }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body row g-3">
+                  <div class="col-12"><label class="form-label small fw-semibold">Subject Name</label><input name="name" value="{{ s.name }}" class="form-control" required></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Type</label><select name="subject_type" class="form-select">{% for t in ['Theory','Lab','Project'] %}<option {% if s.subject_type==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Credits</label><input type="number" step="0.5" name="credits" value="{{ s.credits }}" class="form-control"></div>
+                  <div class="col-md-4"><label class="form-label small fw-semibold">Weekly Periods</label><input type="number" name="weekly_periods" value="{{ s.weekly_periods }}" class="form-control"></div>
+                  <div class="col-12"><label class="form-label small fw-semibold">Assigned Faculty</label><select name="faculty_id" class="form-select"><option value="">— Unassigned —</option>{% for f in faculty_list %}<option value="{{ f.id }}" {% if s.faculty_id==f.id %}selected{% endif %}>{{ f.full_name }}</option>{% endfor %}</select></div>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Update Subject</button></div>
+              </form>
+            </div></div></div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody></table></div>
+</div>
+
+<!-- Modals -->
+<div class="modal fade" id="addDeptModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('departments.add_department') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Department</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-md-4"><label class="form-label small fw-semibold">Code *</label><input name="code" class="form-control" required placeholder="CIV"></div>
+      <div class="col-md-8"><label class="form-label small fw-semibold">Short Name *</label><input name="short_name" class="form-control" required placeholder="CIVIL"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Full Name *</label><input name="name" class="form-control" required placeholder="Civil Engineering"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">HOD Name</label><input name="hod_name" class="form-control"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Contact Phone</label><input name="phone" class="form-control"></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Create Department</button></div>
+  </form>
+</div></div></div>
+
+<div class="modal fade" id="addSubjectModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('departments.add_subject') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Subject</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-md-4"><label class="form-label small fw-semibold">Code *</label><input name="code" class="form-control" required placeholder="AI-307"></div>
+      <div class="col-md-8"><label class="form-label small fw-semibold">Subject Name *</label><input name="name" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Department</label><select name="department_id" class="form-select">{% for d in departments %}<option value="{{ d.id }}">{{ d.code }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Semester</label><select name="semester_id" class="form-select">{% for s in semesters %}<option value="{{ s.id }}">Sem {{ s.number }} ({{ s.ay_code }})</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Type</label><select name="subject_type" class="form-select"><option>Theory</option><option>Lab</option><option>Project</option></select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Credits</label><input type="number" step="0.5" name="credits" value="3.0" class="form-control"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Assigned Faculty</label><select name="faculty_id" class="form-select"><option value="">— Unassigned —</option>{% for f in faculty_list %}<option value="{{ f.id }}">{{ f.full_name }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Add Subject</button></div>
+  </form>
+</div></div></div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Attendance Register{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Attendance Register</h4><p class="text-muted small mb-0">{{ shortage_cnt }} student(s) currently below {{ threshold|int }}% threshold.</p></div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('attendance.mark') }}" class="btn btn-royal btn-sm"><i class="bi bi-check2-square me-1"></i>Take Attendance</a>
+    <a href="{{ url_for('ai_attendance.camera_page') }}" class="btn btn-soft btn-sm"><i class="bi bi-camera me-1"></i>AI Scan</a>
+    <a href="{{ url_for('attendance.shortage') }}" class="btn btn-outline-danger btn-sm rounded-3">Shortage ({{ shortage_cnt }})</a>
+    <a href="{{ url_for('reports.download', report_type='attendance', format='xlsx') }}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+  </div>
+</div>
+
+<form method="get" class="en-card p-3 mb-4"><div class="row g-2 align-items-end">
+  <div class="col-md-3"><label class="form-label small mb-1">Date</label><input type="date" name="date" value="{{ date_filter }}" class="form-control form-control-sm"></div>
+  <div class="col-md-3"><label class="form-label small mb-1">Department</label><select name="department_id" class="form-select form-select-sm"><option value="">All</option>{% for d in departments %}<option value="{{ d.id }}" {% if dept_filter==d.id|string %}selected{% endif %}>{{ d.code }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label small mb-1">Subject</label><select name="subject_id" class="form-select form-select-sm"><option value="">All Subjects</option>{% for s in subjects %}<option value="{{ s.id }}" {% if subj_filter==s.id|string %}selected{% endif %}>{{ s.code }} — {{ s.name[:30] }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><button class="btn btn-royal btn-sm w-100">Filter</button></div>
+</div></form>
+
+<div class="en-card"><div class="table-responsive"><table class="en-table">
+  <thead><tr><th>Date</th><th>Period</th><th>Roll No</th><th>Student</th><th>Subject</th><th>Source</th><th>Status</th><th class="text-end">Correct</th></tr></thead>
+  <tbody>
+    {% for r in records %}
+      <tr>
+        <td class="small">{{ r.class_date }}</td>
+        <td><span class="en-pill pill-slate">P{{ r.period_no }}</span></td>
+        <td class="fw-bold">{{ r.roll_no }}</td>
+        <td>{{ r.full_name }}</td>
+        <td><span class="en-pill pill-blue">{{ r.subject_code }}</span></td>
+        <td class="small">{{ r.source }}{% if r.confidence_score %} ({{ r.confidence_score }}%){% endif %}</td>
+        <td><span class="en-pill {% if r.status=='Present' %}pill-green{% elif r.status=='Absent' %}pill-red{% else %}pill-amber{% endif %}">{{ r.status }}</span></td>
+        <td class="text-end">
+          <button type="button" class="btn btn-sm btn-soft py-1 px-2" data-bs-toggle="modal" data-bs-target="#corrModal{{ r.id }}"><i class="bi bi-pencil"></i></button>
+          <div class="modal fade text-start" id="corrModal{{ r.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+            <form method="post" action="{{ url_for('attendance.correct', att_id=r.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="modal-header"><h6 class="modal-title fw-bold">Manual Correction — {{ r.roll_no }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+              <div class="modal-body">
+                <p class="small text-muted">{{ r.class_date }} &bull; Period {{ r.period_no }} &bull; Current: <b>{{ r.status }}</b></p>
+                <div class="mb-3"><label class="form-label small fw-semibold">New Status</label><select name="status" class="form-select"><option>Present</option><option>Absent</option><option>Late</option><option>Excused</option></select></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Audit Reason *</label><input name="reason" class="form-control" required placeholder="e.g. Approved medical leave / verified in lab"></div>
+              </div>
+              <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Save & Log Audit</button></div>
+            </form>
+          </div></div></div>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="8"><div class="en-empty"><i class="bi bi-clipboard-check"></i>No records match your filter.</div></td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

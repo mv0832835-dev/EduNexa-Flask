@@ -1,0 +1,22 @@
+# Core web framework
+Flask>=3.0,<4.0
+Werkzeug>=3.0,<4.0
+python-dotenv>=1.0
+
+# Data, Reports & Exports
+pandas>=2.2
+openpyxl>=3.1
+reportlab>=4.0
+Pillow>=10.0
+qrcode>=7.4
+
+# AI Face Detection & Recognition (OpenCV Contrib includes LBPH)
+opencv-contrib-python>=4.9
+numpy>=1.26
+
+# Optional Production Dependencies (install as needed on deployment server):
+# psycopg[binary]>=3.1      # For PostgreSQL production database
+# argon2-cffi>=23.1         # Optional Argon2 password hashing (scrypt is built-in via Werkzeug)
+# gunicorn>=22.0            # Production WSGI server (Linux)
+# waitress>=3.0             # Production WSGI server (Windows)
+# pytest>=8.0               # Optional test runner (unittest built-in works too)

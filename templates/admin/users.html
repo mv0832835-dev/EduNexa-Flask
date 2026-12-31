@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Users & Roles{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div><h4 class="fw-bold mb-0">User Accounts, Branches &amp; RBAC Permissions</h4><p class="text-muted small mb-0">Super Admin console: manage accounts, assign branches, reset passwords &amp; edit role permissions.</p></div>
+  <button class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#newUserModal"><i class="bi bi-person-plus me-1"></i>Create User</button>
+</div>
+<div class="en-card mb-4"><div class="table-responsive"><table class="en-table">
+  <thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Branch / Dept</th><th>Last Login</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+  <tbody>
+    {% for u in users %}
+      <tr>
+        <td class="fw-bold">{{ u.username }}<div class="small text-muted fw-normal">{{ u.email or '' }}</div></td>
+        <td>{{ u.full_name }}</td>
+        <td><span class="en-pill pill-blue">{{ u.role_label }}</span></td>
+        <td><span class="en-pill pill-slate">{{ u.branch_code or u.dept_short or 'All' }}</span></td>
+        <td class="small text-muted">{{ u.last_login or 'Never' }}</td>
+        <td>{% if u.is_active %}<span class="en-pill pill-green">Active</span>{% else %}<span class="en-pill pill-red">Inactive</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-soft py-0 px-2" data-bs-toggle="modal" data-bs-target="#editUser{{ u.id }}" title="Edit / Reset Password"><i class="bi bi-pencil"></i></button>
+          {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %} py-0 px-2">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+
+      <div class="modal fade" id="editUser{{ u.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{{ url_for('admin.edit_user', uid=u.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="modal-header"><h6 class="modal-title fw-bold">Edit User — {{ u.username }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body row g-3">
+            <div class="col-12"><label class="form-label small fw-semibold">Full Name</label><input name="full_name" value="{{ u.full_name }}" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Role</label><select name="role_id" class="form-select">{% for r in roles %}<option value="{{ r.id }}" {% if r.id==u.role_id %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Assigned Branch</label><select name="branch_id" class="form-select"><option value="">Global / None</option>{% for b in branches %}<option value="{{ b.id }}" {% if b.id==u.branch_id %}selected{% endif %}>{{ b.code }} — {{ b.short_name }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Phone</label><input name="phone" value="{{ u.phone or '' }}" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Reset Password (optional)</label><input type="password" name="new_password" class="form-control" placeholder="Leave blank to keep"></div>
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Save Changes</button></div>
+        </form>
+      </div></div></div>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- Role Permissions Matrix -->
+<div class="en-card">
+  <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Role Permissions (RBAC)</h6></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Role</th><th>Description</th><th>Permissions JSON</th><th class="text-end">Action</th></tr></thead>
+    <tbody>
+      {% for r in roles %}
+        <tr>
+          <td class="fw-bold">{{ r.label }}<div class="small text-muted font-monospace">{{ r.name }}</div></td>
+          <td class="small">{{ r.description }}</td>
+          <td class="font-monospace small">{{ r.permissions_json }}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-soft py-0 px-2" data-bs-toggle="modal" data-bs-target="#editRole{{ r.id }}"><i class="bi bi-pencil me-1"></i>Edit</button>
+            <div class="modal fade text-start" id="editRole{{ r.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+              <form method="post" action="{{ url_for('admin.update_role_permissions', role_id=r.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header"><h6 class="modal-title fw-bold">Edit Role — {{ r.label }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body row g-3">
+                  <div class="col-12"><label class="form-label small fw-semibold">Description</label><input name="description" value="{{ r.description }}" class="form-control"></div>
+                  <div class="col-12"><label class="form-label small fw-semibold">Permissions JSON</label><textarea name="permissions_json" rows="4" class="form-control font-monospace small">{{ r.permissions_json }}</textarea></div>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Save Permissions</button></div>
+              </form>
+            </div></div></div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="modal fade" id="newUserModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Create User Account</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-md-6"><label class="form-label small fw-semibold">Username *</label><input name="username" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Strong Password *</label><input type="password" name="password" class="form-control" required placeholder="Min 8, A-z, 0-9, !@#"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Full Name *</label><input name="full_name" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Role *</label><select name="role_id" class="form-select">{% for r in roles %}<option value="{{ r.id }}">{{ r.label }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Branch</label><select name="branch_id" class="form-select"><option value="">Global / None</option>{% for b in branches %}<option value="{{ b.id }}">{{ b.code }} — {{ b.short_name }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Email</label><input type="email" name="email" class="form-control"></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Create Account</button></div>
+  </form>
+</div></div></div>
+{% endblock %}

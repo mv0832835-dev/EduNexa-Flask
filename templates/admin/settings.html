@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}System & Gateway Settings{% endblock %}
+{% block content %}
+<div class="mb-4"><h4 class="fw-bold mb-0">Institution &amp; Payment Gateway Settings</h4><p class="text-muted small mb-0">Super Admin console: configure institution headers, attendance policy, UPI merchant VPA &amp; gateway webhook status.</p></div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="en-card p-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="row g-3">
+        {% for s in settings %}
+          {% if s.key in ('institution_name','institution_code','institution_location','affiliation_note','attendance_threshold','biometric_retention_days','upi_merchant_vpa','upi_merchant_name','payment_gateway_mode') %}
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ s.key.replace('_',' ').title() }}</label>
+            <input name="{{ s.key }}" value="{{ s.value }}" class="form-control" {% if s.key=='upi_merchant_vpa' %}placeholder="e.g. college@sbi"{% endif %}>
+            <div class="form-text">{{ s.description }}</div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="mt-4"><button type="submit" class="btn btn-royal"><i class="bi bi-save me-1"></i>Save Settings</button></div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="en-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Server-Side Gateway Diagnostics</h6>
+      <p class="small text-muted">Secret API keys and webhook HMAC secrets are read strictly from server environment variables (<code>.env</code>) and are never sent to the browser.</p>
+      <ul class="list-group list-group-flush small mb-3">
+        <li class="list-group-item d-flex justify-content-between px-0 bg-transparent"><span>Active Provider</span><code class="fw-bold">{{ gateway.provider }}</code></li>
+        <li class="list-group-item d-flex justify-content-between px-0 bg-transparent"><span>Razorpay API Keys</span><span class="en-pill {% if gateway.razorpay_api_ready %}pill-green{% else %}pill-amber{% endif %}">{{ 'Configured' if gateway.razorpay_api_ready else 'Missing' }}</span></li>
+        <li class="list-group-item d-flex justify-content-between px-0 bg-transparent"><span>Razorpay Webhook Secret</span><span class="en-pill {% if gateway.razorpay_webhook_ready %}pill-green{% else %}pill-amber{% endif %}">{{ 'Configured' if gateway.razorpay_webhook_ready else 'Missing' }}</span></li>
+        <li class="list-group-item d-flex justify-content-between px-0 bg-transparent"><span>Generic UPI Webhook Secret</span><span class="en-pill {% if gateway.generic_webhook_ready %}pill-green{% else %}pill-amber{% endif %}">{{ 'Configured' if gateway.generic_webhook_ready else 'Missing' }}</span></li>
+        <li class="list-group-item d-flex justify-content-between px-0 bg-transparent"><span>Merchant UPI VPA</span><span class="en-pill {% if gateway.merchant_vpa_configured %}pill-green{% else %}pill-amber{% endif %}">{{ gateway.merchant_vpa if gateway.merchant_vpa_configured else 'Not set' }}</span></li>
+      </ul>
+      <div class="small fw-semibold mb-1">Webhook Endpoints (HMAC-SHA256 Verified):</div>
+      <div class="p-2 rounded-3 bg-light text-dark font-monospace small mb-1">POST /api/payments/webhook/razorpay</div>
+      <div class="p-2 rounded-3 bg-light text-dark font-monospace small">POST /api/payments/webhook</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

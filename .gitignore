@@ -1,0 +1,29 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Firebase / Stray Static Exports
+.firebase/
+public/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime Database, Backups & Biometric Vaults
+database/*.db
+database/*.db-wal
+database/*.db-shm
+database/backups/
+database/biometrics/
+reports/*
+!reports/.gitkeep
+
+# Uploads & OS artifacts
+static/uploads/
+.DS_Store
+Thumbs.db
+*.zip

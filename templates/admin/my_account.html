@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}My Account{% endblock %}
+{% block content %}
+<div class="en-card p-4 mx-auto" style="max-width:600px;">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <span class="en-avatar rounded-4" style="width:60px;height:60px;font-size:1.3rem;">{{ profile_user.avatar_initials }}</span>
+    <div><h4 class="fw-bold mb-0">{{ profile_user.full_name }}</h4><span class="en-pill pill-blue">{{ profile_user.role_label }}</span></div>
+  </div>
+  <div class="small d-flex flex-column gap-2 mb-4">
+    <div><span class="text-muted">Username:</span> <b>{{ profile_user.username }}</b></div>
+    <div><span class="text-muted">Email:</span> <b>{{ profile_user.email or '—' }}</b></div>
+    <div><span class="text-muted">Department:</span> <b>{{ profile_user.department_name or 'Institution-wide' }}</b></div>
+    <div><span class="text-muted">Phone:</span> <b>{{ profile_user.phone or '—' }}</b></div>
+    <div><span class="text-muted">Last Login:</span> <b>{{ profile_user.last_login or '—' }}</b></div>
+  </div>
+  <a href="{{ url_for('auth.change_password') }}" class="btn btn-royal btn-sm"><i class="bi bi-key me-1"></i>Change Password</a>
+</div>
+{% endblock %}

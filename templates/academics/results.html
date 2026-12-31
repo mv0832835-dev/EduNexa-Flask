@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Semester Results{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Academic Results & Performance</h4><p class="text-muted small mb-0">{% if student %}{{ student.roll_no }} — {{ student.full_name }}{% endif %}</p></div>
+  {% if students_list %}
+  <form method="get"><select name="student_id" class="form-select form-select-sm" onchange="this.form.submit()">{% for s in students_list %}<option value="{{ s.id }}" {% if student and student.id==s.id %}selected{% endif %}>{{ s.roll_no }} — {{ s.full_name }}</option>{% endfor %}</select></form>
+  {% endif %}
+</div>
+{% for ex in exam_summaries %}
+<div class="en-card mb-4">
+  <div class="en-card-head flex-wrap">
+    <div><h6 class="en-card-title">{{ ex.exam_name }}</h6><small class="text-muted">Total: {{ ex.total }}/{{ ex.max_total|int }} &bull; Overall: <b>{{ ex.percentage }}%</b></small></div>
+    <span class="en-pill {% if 'Pass' in ex.status %}pill-green{% else %}pill-red{% endif %}">Grade {{ ex.grade }} &bull; {{ ex.status }}</span>
+  </div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Code</th><th>Subject</th><th>Int</th><th>Asgn</th><th>Prac</th><th>Lab</th><th>Ext</th><th>Total</th><th>%</th><th>Grade</th></tr></thead>
+    <tbody>
+      {% for i in ex['items'] %}
+        <tr><td class="fw-bold">{{ i.subject_code }}</td><td>{{ i.subject_name }}</td><td>{{ i.internal_score }}</td><td>{{ i.assignment_score }}</td><td>{{ i.practical_score }}</td><td>{{ i.lab_record_score }}</td><td>{{ i.external_score }}</td><td class="fw-bold">{{ i.total_score }}/{{ i.max_total|int }}</td><td>{{ i.percentage }}%</td><td><span class="en-pill {% if i.status=='Pass' %}pill-green{% else %}pill-red{% endif %}">{{ i.grade }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% else %}
+<div class="en-card en-empty"><i class="bi bi-award"></i><p>No examination results published yet.</p></div>
+{% endfor %}
+{% endblock %}

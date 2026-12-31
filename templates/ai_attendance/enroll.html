@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Enroll Student Face{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div><h4 class="fw-bold mb-0">Consent-Based Face Enrollment</h4><p class="text-muted small mb-0">Capture 3–5 well-lit frontal frames or upload clear photos.</p></div>
+  <a href="{{ url_for('ai_attendance.index') }}" class="btn btn-soft btn-sm">Back to AI Dashboard</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="en-card p-3">
+      <div class="ai-stage mb-3"><video id="enrollVideo" autoplay playsinline muted></video></div>
+      <div id="camStatus" class="small text-muted mb-2">Click "Start Camera" or upload image files directly.</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-navy btn-sm" onclick="EduAICamera.startCamera(enrollVideo, camStatus)"><i class="bi bi-camera-video me-1"></i>Start Camera</button>
+        <button type="button" class="btn btn-royal btn-sm" onclick="captureSample()"><i class="bi bi-camera me-1"></i>Capture Frame</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="EduAICamera.stopCamera(enrollVideo)">Stop</button>
+        <label class="btn btn-soft btn-sm mb-0"><i class="bi bi-upload me-1"></i>Upload Photo<input type="file" accept="image/*" multiple hidden onchange="handleUploads(this.files)"></label>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="en-card p-4">
+      <h6 class="fw-bold mb-3">Enrollment Details & Authorized Consent</h6>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Select Student *</label>
+        <select id="studentId" class="form-select">{% for s in students %}<option value="{{ s.id }}">{{ s.roll_no }} — {{ s.full_name }} ({{ s.branch }})</option>{% endfor %}</select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Consent Recorded By</label>
+        <input id="consentBy" class="form-control" value="{{ current_user.full_name }}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Captured Samples (<span id="sampleCount">0</span> / 5 recommended)</label>
+        <div id="thumbs" class="d-flex flex-wrap gap-2 p-2 rounded-3 border" style="min-height:80px; background:var(--en-bg);"></div>
+      </div>
+      <div class="form-check p-3 rounded-3 border bg-warning bg-opacity-10 mb-3">
+        <input class="form-check-input ms-0 me-2" type="checkbox" id="consentCheck">
+        <label class="form-check-label small" for="consentCheck">
+          <strong>Informed Consent Confirmation:</strong> The student (or guardian if minor) has explicitly consented to encrypted biometric face template storage for attendance only, with full right to delete at any time and manual roll-call always available.
+        </label>
+      </div>
+      <button type="button" class="btn btn-royal w-100" id="enrollBtn" onclick="submitEnrollment()"><i class="bi bi-shield-lock me-1"></i>Encrypt & Enroll Face Template</button>
+      <div id="enrollResult" class="mt-3"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai_camera.js') }}"></script>
+<script>
+const captured = [];
+const enrollVideo = document.getElementById("enrollVideo");
+const camStatus = document.getElementById("camStatus");
+
+function renderThumbs() {
+  document.getElementById("sampleCount").textContent = String(captured.length);
+  document.getElementById("thumbs").innerHTML = captured.map((src, i) =>
+    `<div class="position-relative"><img src="${src}" class="rounded-2 object-fit-cover" width="64" height="64"><button type="button" class="btn btn-sm btn-danger p-0 position-absolute top-0 end-0" style="width:18px;height:18px;font-size:10px;line-height:1;" onclick="captured.splice(${i},1);renderThumbs();">×</button></div>`
+  ).join("");
+}
+
+function captureSample() {
+  if (!enrollVideo.videoWidth) { showToast("Start the camera first or upload a photo.", "warning"); return; }
+  if (captured.length >= 6) { showToast("Maximum 6 samples per enrollment.", "info"); return; }
+  captured.push(EduAICamera.grabFrame(enrollVideo));
+  renderThumbs();
+}
+
+function handleUploads(files) {
+  Array.from(files).slice(0, 6 - captured.length).forEach((file) => {
+    const reader = new FileReader();
+    reader.onload = (e) => { captured.push(e.target.result); renderThumbs(); };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function submitEnrollment() {
+  const resEl = document.getElementById("enrollResult");
+  if (!document.getElementById("consentCheck").checked) {
+    resEl.innerHTML = '<div class="alert alert-danger small">Explicit informed consent checkbox must be checked.</div>'; return;
+  }
+  if (!captured.length) {
+    resEl.innerHTML = '<div class="alert alert-warning small">Capture or upload at least 1 clear face image.</div>'; return;
+  }
+  document.getElementById("enrollBtn").disabled = true;
+  const r = await enPostJson("/ai-attendance/api/enroll", {
+    student_id: Number(document.getElementById("studentId").value),
+    consent_given: true,
+    consent_by: document.getElementById("consentBy").value,
+    images: captured,
+  });
+  document.getElementById("enrollBtn").disabled = false;
+  if (r.ok) {
+    resEl.innerHTML = `<div class="alert alert-success small"><strong>Enrolled!</strong> Saved ${r.data.samples_saved} encrypted face crop(s) for ${r.data.student_name} (${r.data.roll_no}). Retention until ${r.data.retention_until}.</div>`;
+    captured.length = 0; renderThumbs();
+  } else {
+    resEl.innerHTML = `<div class="alert alert-danger small">${r.data.error || "Enrollment failed."}</div>`;
+  }
+}
+</script>
+{% endblock %}

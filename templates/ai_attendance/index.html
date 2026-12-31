@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}AI Face Recognition Attendance{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-person-bounding-box text-primary me-2"></i>AI Face Recognition Attendance</h4>
+    <p class="text-muted small mb-0">Privacy-first OpenCV Haar Cascade + LBPH engine with explicit consent & manual fallback.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ai_attendance.enroll_page') }}" class="btn btn-soft btn-sm"><i class="bi bi-person-plus me-1"></i>Enroll Student Face</a>
+    <a href="{{ url_for('ai_attendance.camera_page') }}" class="btn btn-royal btn-sm"><i class="bi bi-camera-video-fill me-1"></i>Start Live Scan</a>
+    <a href="{{ url_for('attendance.mark') }}" class="btn btn-outline-secondary btn-sm rounded-3">Manual Fallback</a>
+  </div>
+</div>
+
+<!-- Engine Status Banner -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="en-card en-stat"><div><div class="en-stat-label">OpenCV Engine</div><div class="en-stat-val fs-5 mt-1">{% if ai_status.opencv_available %}v{{ ai_status.opencv_version }}{% else %}Unavailable{% endif %}</div><small class="text-muted">Haar: {{ 'Ready' if ai_status.haar_cascade_ready else 'Missing' }}</small></div><div class="en-stat-icon en-bg-blue"><i class="bi bi-cpu-fill"></i></div></div></div>
+  <div class="col-md-3"><div class="en-card en-stat"><div><div class="en-stat-label">LBPH Backend</div><div class="en-stat-val fs-5 mt-1">{% if ai_status.lbph_available %}Active{% else %}Fallback{% endif %}</div><small class="text-muted">Max auto dist: {{ ai_status.auto_distance_threshold }}</small></div><div class="en-stat-icon {% if ai_status.lbph_available %}en-bg-green{% else %}en-bg-amber{% endif %}"><i class="bi bi-shield-check"></i></div></div></div>
+  <div class="col-md-3"><div class="en-card en-stat"><div><div class="en-stat-label">Consented Profiles</div><div class="en-stat-val">{{ ai_status.enrolled_students }}</div><small class="text-muted">{{ ai_status.active_templates }} encrypted vault(s)</small></div><div class="en-stat-icon en-bg-navy"><i class="bi bi-lock-fill"></i></div></div></div>
+  <div class="col-md-3"><div class="en-card en-stat"><div><div class="en-stat-label">Template Storage</div><div class="en-stat-val fs-6 mt-1">Encrypted Vault</div><small class="text-muted">Outside public static/</small></div><div class="en-stat-icon en-bg-green"><i class="bi bi-fingerprint"></i></div></div></div>
+</div>
+
+<div class="alert alert-info border-0 rounded-3 shadow-sm small mb-4">
+  <i class="bi bi-shield-lock-fill me-2"></i>
+  <strong>Biometric Governance Safeguards:</strong> Attendance is never auto-marked from an uncertain face match. Informed consent is mandatory before enrollment, templates are HMAC-authenticated and encrypted at rest inside <code>database/biometrics/</code>, and any student can request immediate revocation & permanent deletion.
+</div>
+
+<div class="en-card">
+  <div class="en-card-head"><h6 class="en-card-title">Consented & Enrolled Face Templates</h6></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Roll No</th><th>Student Name</th><th>Branch</th><th>Samples</th><th>Consent By</th><th>Consent Date</th><th>Retention Until</th><th class="text-end">Revoke / Delete</th></tr></thead>
+    <tbody>
+      {% for t in templates %}
+        <tr>
+          <td class="fw-bold">{{ t.roll_no }}</td>
+          <td>{{ t.full_name }}</td>
+          <td><span class="en-pill pill-blue">{{ t.branch }}</span></td>
+          <td>{{ t.sample_count }} crop(s)</td>
+          <td class="small">{{ t.consent_by }}</td>
+          <td class="small">{{ t.consent_date[:10] }}</td>
+          <td class="small">{{ t.retention_until }}</td>
+          <td class="text-end">
+            {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+            <form method="post" action="{{ url_for('ai_attendance.delete_biometrics', student_id=t.student_id) }}" onsubmit="return confirm('Permanently delete encrypted face template and revoke consent?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline-danger py-1 px-2"><i class="bi bi-trash"></i> Delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8"><div class="en-empty"><i class="bi bi-person-bounding-box"></i><p class="mb-2">No student face templates enrolled yet.</p><a href="{{ url_for('ai_attendance.enroll_page') }}" class="btn btn-royal btn-sm">Enroll First Student (With Consent)</a></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

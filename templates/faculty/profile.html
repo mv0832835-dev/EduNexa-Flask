@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ fac.full_name }}{% endblock %}
+{% block content %}
+<div class="en-card p-4 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div class="d-flex align-items-center gap-3">
+    <span class="en-avatar rounded-4" style="width:60px;height:60px;font-size:1.3rem;">{{ fac.full_name[:2]|upper }}</span>
+    <div><h4 class="fw-bold mb-0">{{ fac.full_name }}</h4><div class="small text-muted">{{ fac.faculty_uid }} &bull; {{ fac.designation }} &bull; {{ fac.department_name }}</div></div>
+  </div>
+  <span class="en-pill pill-blue">{{ schedule|length }} Weekly Period(s)</span>
+</div>
+<div class="row g-4">
+  <div class="col-lg-5"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Assigned Subjects</h6></div><div class="table-responsive"><table class="en-table"><thead><tr><th>Code</th><th>Subject</th><th>Sem</th><th>Type</th></tr></thead><tbody>{% for s in subjects %}<tr><td class="fw-bold">{{ s.code }}</td><td>{{ s.name }}</td><td>{{ s.semester_no }}</td><td><span class="en-pill pill-slate">{{ s.subject_type }}</span></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">No subjects assigned yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-7"><div class="en-card"><div class="en-card-head"><h6 class="en-card-title">Teaching Timetable</h6></div><div class="table-responsive"><table class="en-table"><thead><tr><th>Day</th><th>Period</th><th>Subject</th><th>Class</th><th>Room</th></tr></thead><tbody>{% for t in schedule %}<tr><td class="fw-semibold">{{ t.day_of_week }}</td><td class="small">P{{ t.period_no }} ({{ t.start_time }})</td><td><b>{{ t.subject_code }}</b></td><td>{{ t.dept_code }}-{{ t.section }}</td><td>{{ t.room_no }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted py-3">No timetable periods assigned.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

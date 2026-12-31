@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" width="260" height="64" fill="none">
+  <defs>
+    <linearGradient id="enGradL" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1F44"/>
+      <stop offset="55%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="56" height="56" rx="15" fill="url(#enGradL)"/>
+  <path d="M30 12 L46 19 L30 25 L14 19 Z" fill="#FFFFFF" opacity="0.92"/>
+  <path d="M46 19 V27" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="46" cy="28" r="2" fill="#FDE047"/>
+  <rect x="17" y="28" width="21" height="5.5" rx="2.75" fill="#FFFFFF"/>
+  <rect x="17" y="36.5" width="16" height="5" rx="2.5" fill="#BFDBFE"/>
+  <rect x="17" y="44.5" width="23" height="5.5" rx="2.75" fill="#FFFFFF"/>
+  <rect x="17" y="28" width="6" height="22" rx="2.75" fill="#FFFFFF"/>
+  <text x="72" y="33" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="25" font-weight="800" fill="#0B1F44" letter-spacing="-0.6">Edu<tspan fill="#1D4ED8">Nexa</tspan></text>
+  <text x="73" y="49" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#64748B" letter-spacing="0.4">EDUCATION FOR NEXT GENERATION</text>
+</svg>

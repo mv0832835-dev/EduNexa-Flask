@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Fee Ledger & Receipts{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-wallet2 text-primary me-2"></i>Fee Ledger & Official Receipts</h4>
+    <p class="text-muted small mb-0">{% if active_student %}{{ active_student.full_name }} ({{ active_student.roll_no }}) &bull; {{ active_student.department_name }}{% else %}Select a student to view fees{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if active_student %}
+      <a href="{{ url_for('fees.export_statement', student_id=active_student.id, fmt='pdf') }}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Statement PDF</a>
+      <a href="{{ url_for('fees.export_statement', student_id=active_student.id, fmt='csv') }}" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+    {% endif %}
+    {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+      <button class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#addFeeModal"><i class="bi bi-plus-lg me-1"></i>Add Fee Head</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if students_list %}
+<form method="get" class="en-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-8"><label class="form-label small fw-semibold mb-1">Select Student Ledger</label><select name="student_id" class="form-select form-select-sm" onchange="this.form.submit()">{% for s in students_list %}<option value="{{ s.id }}" {% if active_student and active_student.id==s.id %}selected{% endif %}>{{ s.roll_no }} — {{ s.full_name }} ({{ s.branch }})</option>{% endfor %}</select></div>
+    <div class="col-md-4"><button class="btn btn-royal btn-sm w-100">Load Ledger</button></div>
+  </div>
+</form>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="en-card en-stat"><div><div class="en-stat-label">Total Billed</div><div class="en-stat-val">₹{{ "{:,.0f}".format(summary.total) }}</div></div><div class="en-stat-icon en-bg-navy"><i class="bi bi-receipt"></i></div></div></div>
+  <div class="col-md-4"><div class="en-card en-stat"><div><div class="en-stat-label">Total Paid</div><div class="en-stat-val text-success">₹{{ "{:,.0f}".format(summary.paid) }}</div></div><div class="en-stat-icon en-bg-green"><i class="bi bi-check-circle-fill"></i></div></div></div>
+  <div class="col-md-4"><div class="en-card en-stat"><div><div class="en-stat-label">Balance Due</div><div class="en-stat-val {% if summary.balance > 0 %}text-danger{% else %}text-success{% endif %}">₹{{ "{:,.0f}".format(summary.balance) }}</div></div><div class="en-stat-icon {% if summary.balance > 0 %}en-bg-red{% else %}en-bg-green{% endif %}"><i class="bi bi-exclamation-circle-fill"></i></div></div></div>
+</div>
+
+<div class="en-card mb-4">
+  <div class="en-card-head"><h6 class="en-card-title">Fee Heads & Dues</h6></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Category</th><th>Description</th><th>Total</th><th>Paid</th><th>Balance</th><th>Due Date</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+    <tbody>
+      {% for f in fee_rows %}
+        {% set bal = f.total_amount - f.paid_amount %}
+        <tr>
+          <td><span class="en-pill pill-blue">{{ category_labels.get(f.category, f.category) }}</span></td>
+          <td class="fw-semibold">{{ f.title }}</td>
+          <td>₹{{ "{:,.0f}".format(f.total_amount) }}</td>
+          <td class="text-success">₹{{ "{:,.0f}".format(f.paid_amount) }}</td>
+          <td class="fw-bold {% if bal > 0 %}text-danger{% endif %}">₹{{ "{:,.0f}".format(bal if bal > 0 else 0) }}</td>
+          <td class="small">{{ f.due_date }}</td>
+          <td><span class="en-pill {% if f.status=='Paid' %}pill-green{% elif f.status=='Overdue' %}pill-red{% elif f.status=='Partial' %}pill-amber{% else %}pill-slate{% endif %}">{{ f.status }}</span></td>
+          <td class="text-end text-nowrap">
+            {% if bal > 0 %}
+              <button type="button" class="btn btn-sm btn-royal py-1 px-2"
+                onclick='window.openQrPaymentModal({ feeHeadId: {{ f.id }}, amount: {{ bal|round(2) }}, description: {{ f.title|tojson }}, reloadOnClose: true })'>
+                <i class="bi bi-qr-code-scan me-1"></i>Pay Now
+              </button>
+              {% if current_user.role_name in ('super_admin', 'college_admin', 'hod') %}
+              <button class="btn btn-sm btn-soft py-1 px-2" data-bs-toggle="modal" data-bs-target="#payModal{{ f.id }}" title="Record offline cash/challan"><i class="bi bi-cash"></i></button>
+              <div class="modal fade text-start" id="payModal{{ f.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+                <form method="post" action="{{ url_for('fees.record_payment', fee_id=f.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <div class="modal-header"><h6 class="modal-title fw-bold">Record Offline Payment — {{ f.title }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body row g-3">
+                    <div class="col-md-6"><label class="form-label small fw-semibold">Amount (₹)</label><input type="number" step="0.01" max="{{ bal }}" name="amount" value="{{ bal }}" class="form-control" required></div>
+                    <div class="col-md-6"><label class="form-label small fw-semibold">Offline Mode</label><select name="payment_mode" class="form-select"><option>Cash</option><option>Bank Challan</option><option>DD / Cheque</option></select></div>
+                    <div class="col-12"><label class="form-label small fw-semibold">Challan / Receipt Ref (optional)</label><input name="reference_no" class="form-control" placeholder="Auto-generated if left blank"></div>
+                    <div class="col-12"><div class="small text-muted"><i class="bi bi-shield-check me-1"></i>Online UPI payments must use the <strong>Pay Now</strong> dynamic QR gateway popup for server-side verification.</div></div>
+                  </div>
+                  <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Confirm Offline Receipt</button></div>
+                </form>
+              </div></div></div>
+              {% endif %}
+            {% else %}
+              <span class="small text-success fw-semibold"><i class="bi bi-check2-all"></i> Cleared</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="8" class="text-center text-muted py-4">No fee heads recorded for this student.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="en-card">
+  <div class="en-card-head"><h6 class="en-card-title">Payment History & Downloadable Receipts</h6></div>
+  <div class="table-responsive"><table class="en-table">
+    <thead><tr><th>Receipt No</th><th>Fee Description</th><th>Mode</th><th>Reference</th><th>Date</th><th>Amount</th><th class="text-end">Receipt</th></tr></thead>
+    <tbody>
+      {% for p in payments %}
+        <tr><td class="fw-bold">{{ p.receipt_no }}</td><td>{{ p.fee_title }}</td><td>{{ p.payment_mode }}</td><td class="small text-muted">{{ p.reference_no }}</td><td class="small">{{ p.paid_at[:16] }}</td><td class="fw-bold text-success">₹{{ "{:,.2f}".format(p.amount) }}</td><td class="text-end"><a href="{{ url_for('fees.receipt_pdf', payment_id=p.id) }}" class="btn btn-sm btn-soft py-1 px-2"><i class="bi bi-download me-1"></i>PDF</a></td></tr>
+      {% else %}<tr><td colspan="7" class="text-center text-muted py-3">No payments recorded yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+{% if current_user.role_name in ('super_admin', 'college_admin', 'hod') and active_student %}
+<div class="modal fade" id="addFeeModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <form method="post" action="{{ url_for('fees.add_fee_head') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="student_id" value="{{ active_student.id }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Fee Head — {{ active_student.roll_no }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-md-6"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select"><option value="exam">Exam Fee (SBTET)</option><option value="tuition">College / Tuition Fee</option><option value="hostel">Hostel Fee</option><option value="misc">Misc / Lab Fee</option></select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Due Date</label><input type="date" name="due_date" value="{{ today }}" class="form-control" required></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Title *</label><input name="title" class="form-control" required placeholder="e.g. Semester III Condonation Fee"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Amount (₹) *</label><input type="number" step="0.01" name="total_amount" class="form-control" required placeholder="1250"></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Add & Notify Ward/Parent</button></div>
+  </form>
+</div></div></div>
+{% endif %}
+{% endblock %}

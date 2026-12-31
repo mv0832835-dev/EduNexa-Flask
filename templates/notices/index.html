@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Notices & Notifications{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Notice Board & Alerts</h4><p class="text-muted small mb-0">Announcements, exam schedules, holidays & department circulars.</p></div>
+  {% if current_user.role_name in ('super_admin', 'college_admin', 'hod', 'faculty') %}
+    <button class="btn btn-royal btn-sm" data-bs-toggle="modal" data-bs-target="#newNoticeModal"><i class="bi bi-megaphone-fill me-1"></i>Publish Notice</button>
+  {% endif %}
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('notices.index') }}" class="btn btn-sm {% if not cat_filter %}btn-royal{% else %}btn-soft{% endif %}">All</a>
+  {% for cat in ['Announcement','Department','Examination','Holiday','Event'] %}
+    <a href="?category={{ cat }}" class="btn btn-sm {% if cat_filter==cat %}btn-royal{% else %}btn-soft{% endif %}">{{ cat }}</a>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    {% for n in notices %}
+      <div class="en-card en-card-hover p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if n.is_pinned %}<i class="bi bi-pin-angle-fill text-primary"></i>{% endif %}
+            <h6 class="fw-bold mb-0">{{ n.title }}</h6>
+          </div>
+          <div class="d-flex gap-1 align-items-center">
+            <span class="en-pill {% if n.priority=='High' %}pill-red{% else %}pill-blue{% endif %}">{{ n.category }}</span>
+            {% if current_user.role_name in ('super_admin','college_admin','hod','faculty') %}
+            <button type="button" class="btn btn-sm btn-link text-primary p-0 ms-1" data-bs-toggle="modal" data-bs-target="#editN{{ n.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+            {% endif %}
+            {% if current_user.role_name in ('super_admin','college_admin','hod') %}
+            <form method="post" action="{{ url_for('notices.delete_notice', notice_id=n.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-link text-danger p-0 ms-1" title="Delete"><i class="bi bi-trash"></i></button></form>
+            {% endif %}
+          </div>
+        </div>
+        <p class="small mb-2" style="color:var(--en-text);">{{ n.body }}</p>
+        <div class="small text-muted">Posted by <b>{{ n.author_name }}</b> &bull; {{ n.created_at[:16] }} &bull; Audience: {{ n.audience_role|title }}{% if n.dept_short %} ({{ n.dept_short }}){% endif %}</div>
+      </div>
+      {% if current_user.role_name in ('super_admin','college_admin','hod','faculty') %}
+      <div class="modal fade" id="editN{{ n.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" action="{{ url_for('notices.edit_notice', notice_id=n.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="modal-header"><h6 class="modal-title fw-bold">Edit Notice</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+          <div class="modal-body row g-3">
+            <div class="col-12"><label class="form-label small fw-semibold">Title *</label><input name="title" value="{{ n.title }}" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select">{% for cat in ['Announcement','Department','Examination','Holiday','Event'] %}<option {% if n.category==cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Priority</label><select name="priority" class="form-select"><option {% if n.priority=='Normal' %}selected{% endif %}>Normal</option><option {% if n.priority=='High' %}selected{% endif %}>High</option></select></div>
+            <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_pinned" value="1" {% if n.is_pinned %}checked{% endif %} id="pinE{{ n.id }}"><label class="form-check-label small" for="pinE{{ n.id }}">Pinned</label></div></div>
+            <div class="col-12"><label class="form-label small fw-semibold">Message Body *</label><textarea name="body" rows="4" class="form-control" required>{{ n.body }}</textarea></div>
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-royal btn-sm">Update Notice</button></div>
+        </form>
+      </div></div></div>
+      {% endif %}
+    {% else %}<div class="en-card en-empty"><i class="bi bi-megaphone"></i>No notices in this category.</div>{% endfor %}
+  </div>
+  <div class="col-lg-4">
+    <div class="en-card">
+      <div class="en-card-head"><h6 class="en-card-title">My In-App Alerts</h6><button type="button" class="btn btn-link btn-sm p-0" onclick="markAllNotificationsRead()">Mark all read</button></div>
+      <div class="en-card-body p-0">
+        {% for al in notifications %}
+          <div class="px-3 py-2 border-bottom {% if not al.is_read %}en-notif-unread fw-semibold bg-primary bg-opacity-10{% endif %}">
+            <div class="small">{{ al.title }}</div>
+            <div class="text-muted" style="font-size:0.75rem;">{{ al.message }}</div>
+          </div>
+        {% else %}<div class="p-3 text-center text-muted small">All caught up!</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if current_user.role_name in ('super_admin', 'college_admin', 'hod', 'faculty') %}
+<div class="modal fade" id="newNoticeModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Publish Notice</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-12"><label class="form-label small fw-semibold">Title *</label><input name="title" class="form-control" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select"><option>Announcement</option><option>Department</option><option>Examination</option><option>Holiday</option><option>Event</option></select></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Audience</label><select name="audience_role" class="form-select"><option value="all">Everyone</option><option value="student">Students Only</option><option value="faculty">Faculty Only</option><option value="hod">HODs Only</option></select></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Department</label><select name="department_id" class="form-select"><option value="">All Departments</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.code }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Priority</label><select name="priority" class="form-select"><option>Normal</option><option>High</option></select></div>
+      <div class="col-md-6 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_pinned" value="1" id="pinChk"><label class="form-check-label small" for="pinChk">Pin to top of Notice Board</label></div></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Message Body *</label><textarea name="body" rows="4" class="form-control" required></textarea></div>
+    </div>
+    <div class="modal-footer"><button type="submit" class="btn btn-royal">Publish & Notify Audience</button></div>
+  </form>
+</div></div></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<!-- Hero Banner -->
+<div class="en-hero mb-4">
+  <div class="row align-items-center g-3 position-relative" style="z-index:1;">
+    <div class="col-lg-7">
+      <div class="badge bg-light bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
+        {{ current_user.role_label }} Portal &bull;
+        {% if selected_branch %}{{ selected_branch.name }} ({{ selected_branch.code }}){% else %}{{ inst_name }}{% endif %}
+      </div>
+      <h2 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}!</h2>
+      <p class="mb-0 text-white-50">
+        {% if role == 'student' and student %}
+          Roll No: {{ student.roll_no }} &bull; {{ student.department_name }} &bull; Semester {{ student.semester_no }} ({{ student.section }})
+        {% elif role == 'hod' and selected_branch %}
+          Dedicated Branch Dashboard ({{ selected_branch.code }}) — isolated branch collections, students, payments &amp; reports.
+        {% else %}
+          EduNexa Multi-Branch Command Center — live UPI QR collections, branch analytics &amp; AP SBTET-ready records.
+        {% endif %}
+      </p>
+    </div>
+    <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end align-items-center">
+      {% if role in ('super_admin', 'college_admin') and all_branches %}
+        <form method="get" action="{{ url_for('dashboard.index') }}" class="d-inline-block">
+          <select name="branch_id" class="form-select form-select-sm rounded-3 bg-white text-dark fw-semibold" onchange="this.form.submit()">
+            <option value="">All Branches ({{ total_branches }})</option>
+            {% for b in all_branches %}
+              <option value="{{ b.id }}" {% if selected_branch and selected_branch.id == b.id %}selected{% endif %}>{{ b.code }} — {{ b.short_name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      {% endif %}
+      {% if role == 'super_admin' %}
+        <a href="{{ url_for('branches.index') }}" class="btn btn-light btn-sm fw-semibold rounded-3 text-nowrap"><i class="bi bi-diagram-3 me-1"></i>Branches &amp; HODs</a>
+        <a href="{{ url_for('payments.index') }}" class="btn btn-info btn-sm text-dark fw-semibold rounded-3 text-nowrap"><i class="bi bi-qr-code-scan me-1"></i>Payments</a>
+      {% elif role == 'hod' %}
+        <a href="{{ url_for('payments.index') }}" class="btn btn-light btn-sm fw-semibold rounded-3 text-nowrap"><i class="bi bi-qr-code-scan me-1"></i>Branch Payments</a>
+        <a href="{{ url_for('payments.export_payments', fmt='pdf') }}" class="btn btn-outline-light btn-sm fw-semibold rounded-3 text-nowrap"><i class="bi bi-download me-1"></i>Report PDF</a>
+      {% elif role == 'faculty' %}
+        <a href="{{ url_for('attendance.mark') }}" class="btn btn-light btn-sm fw-semibold rounded-3"><i class="bi bi-check2-square me-1"></i>Mark Attendance</a>
+        <a href="{{ url_for('ai_attendance.index') }}" class="btn btn-info btn-sm text-dark fw-semibold rounded-3"><i class="bi bi-person-bounding-box me-1"></i>AI Attendance</a>
+      {% else %}
+        <a href="{{ url_for('fees.index') }}" class="btn btn-light btn-sm fw-semibold rounded-3"><i class="bi bi-qr-code me-1"></i>Pay Fees</a>
+        <a href="{{ url_for('attendance.history') }}" class="btn btn-outline-light btn-sm fw-semibold rounded-3"><i class="bi bi-calendar-check me-1"></i>Attendance</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if role == 'student' %}
+  <!-- STUDENT DASHBOARD -->
+  {% if att_summary.total > 0 and att_summary.percentage < threshold %}
+    <div class="alert alert-danger border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mb-4">
+      <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+      <div><strong>Attendance Shortage Warning:</strong> Your attendance is <b>{{ att_summary.percentage }}%</b>, below the required {{ threshold|int }}% threshold. Please contact your HOD or faculty advisor.</div>
+    </div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="en-card en-card-hover en-stat"><div><div class="en-stat-label">Attendance</div><div class="en-stat-val">{{ att_summary.percentage }}%</div><small class="text-muted">{{ att_summary.attended }}/{{ att_summary.total }} classes</small></div><div class="en-stat-icon {% if att_summary.percentage >= threshold %}en-bg-green{% else %}en-bg-red{% endif %}"><i class="bi bi-calendar-check-fill"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="en-card en-card-hover en-stat"><div><div class="en-stat-label">Average Marks</div><div class="en-stat-val">{{ avg_score }}%</div><small class="text-muted">Across recent exams</small></div><div class="en-stat-icon en-bg-blue"><i class="bi bi-award-fill"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="en-card en-card-hover en-stat"><div><div class="en-stat-label">Fee Balance Due</div><div class="en-stat-val {% if pending_fee_due > 0 %}text-danger{% else %}text-success{% endif %}">₹{{ "{:,.0f}".format(pending_fee_due or 0) }}</div><a href="{{ url_for('fees.index') }}" class="small text-decoration-none fw-semibold">Pay via UPI QR &rarr;</a></div><div class="en-stat-icon {% if pending_fee_due > 0 %}en-bg-red{% else %}en-bg-green{% endif %}"><i class="bi bi-qr-code-scan"></i></div></div></div>
+    <div class="col-6 col-xl-3"><div class="en-card en-card-hover en-stat"><div><div class="en-stat-label">Open Requests</div><div class="en-stat-val">{{ open_grievances }}</div><small class="text-muted">Pending grievances</small></div><div class="en-stat-icon en-bg-navy"><i class="bi bi-chat-dots-fill"></i></div></div></div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>My Subject Attendance vs Marks</h6></div>
+        <div class="en-card-body" style="height:290px;"><canvas id="chartStudentSubjects"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-clock-fill me-2 text-primary"></i>Schedule — {{ today_label }}</h6><a href="{{ url_for('timetable.index') }}" class="small text-decoration-none">Full week</a></div>
+        <div class="en-card-body p-0">
+          {% for c in today_classes %}
+            <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-bold small">{{ c.subject_code }} — {{ c.subject_name }}</div>
+                <div class="text-muted" style="font-size:0.75rem;">P{{ c.period_no }} ({{ c.start_time }}–{{ c.end_time }}) &bull; {{ c.room_no }}</div>
+              </div>
+              <span class="en-pill pill-blue">{{ c.session_type }}</span>
+            </div>
+          {% else %}
+            <div class="en-empty py-4"><i class="bi bi-calendar-x"></i><p class="small mb-0">No classes scheduled today.</p></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="en-card">
+        <div class="en-card-head"><h6 class="en-card-title">Recent Marks</h6><a href="{{ url_for('academics.results') }}" class="small text-decoration-none">View all</a></div>
+        <div class="table-responsive"><table class="en-table"><thead><tr><th>Subject</th><th>Exam</th><th>Score</th><th>Grade</th></tr></thead><tbody>
+          {% for m in recent_marks %}
+            <tr><td><div class="fw-bold">{{ m.subject_code }}</div><small class="text-muted">{{ m.subject_name[:28] }}</small></td><td class="small">{{ m.exam_name }}</td><td><b>{{ m.total_score }}</b>/{{ m.max_total|int }}</td><td><span class="en-pill {% if m.status == 'Pass' %}pill-green{% else %}pill-red{% endif %}">{{ m.grade }}</span></td></tr>
+          {% else %}<tr><td colspan="4" class="text-center text-muted py-4">No marks published yet.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="en-card">
+        <div class="en-card-head"><h6 class="en-card-title">Latest Notices</h6><a href="{{ url_for('notices.index') }}" class="small text-decoration-none">All notices</a></div>
+        <div class="en-card-body p-0">
+          {% for n in notices %}
+            <div class="px-3 py-3 border-bottom"><div class="d-flex justify-content-between"><span class="fw-bold small">{{ n.title }}</span><span class="en-pill pill-blue">{{ n.category }}</span></div><p class="text-muted small mb-0 mt-1">{{ n.body[:100] }}…</p></div>
+          {% else %}<div class="en-empty py-4"><p class="small mb-0">No notices right now.</p></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+{% else %}
+  <!-- SUPER ADMIN / COLLEGE ADMIN / HOD / FACULTY DASHBOARD -->
+  {% if role in ('super_admin', 'college_admin', 'hod') %}
+  <!-- Multi-Branch Payment KPI Strip -->
+  <div class="row g-3 mb-4" id="dashboardPaymentStats" data-branch-id="{{ selected_branch.id if selected_branch else '' }}">
+    {% if role in ('super_admin', 'college_admin') %}
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Branches</span><div class="en-stat-icon en-bg-navy" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-diagram-3-fill"></i></div></div><div class="en-stat-val">{{ total_branches }}</div></div></div>
+    {% endif %}
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">{% if role == 'hod' %}Branch Total{% else %}Collections{% endif %}</span><div class="en-stat-icon en-bg-green" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-cash-stack"></i></div></div><div class="en-stat-val text-success fs-5">₹{{ "{:,.0f}".format(pay_metrics.total_collected) }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Today</span><div class="en-stat-icon en-bg-blue" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-calendar-check-fill"></i></div></div><div class="en-stat-val text-primary fs-5">₹{{ "{:,.0f}".format(pay_metrics.today_collected) }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Successful</span><div class="en-stat-icon en-bg-green" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-check2-circle"></i></div></div><div class="en-stat-val text-success">{{ pay_metrics.success_count }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Pending</span><div class="en-stat-icon en-bg-amber" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-hourglass-split"></i></div></div><div class="en-stat-val text-warning">{{ pay_metrics.pending_count }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-1"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Failed</span><div class="en-stat-icon en-bg-red" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-x-circle-fill"></i></div></div><div class="en-stat-val text-danger">{{ pay_metrics.failed_count }}</div></div></div>
+  </div>
+  {% endif %}
+
+  <!-- Academic Stats Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Students</span><div class="en-stat-icon en-bg-blue" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-mortarboard-fill"></i></div></div><div class="en-stat-val">{{ total_students }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Faculty</span><div class="en-stat-icon en-bg-navy" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-person-badge-fill"></i></div></div><div class="en-stat-val">{{ total_faculty }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Depts</span><div class="en-stat-icon en-bg-blue" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-building-fill"></i></div></div><div class="en-stat-val">{{ total_depts }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Subjects</span><div class="en-stat-icon en-bg-green" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-book-fill"></i></div></div><div class="en-stat-val">{{ total_classes }}</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Attendance</span><div class="en-stat-icon en-bg-green" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-graph-up-arrow"></i></div></div><div class="en-stat-val">{{ today_metrics.percentage }}%</div></div></div>
+    <div class="col-6 col-xl-2"><div class="en-card en-card-hover en-stat flex-column gap-2"><div class="d-flex w-100 justify-content-between"><span class="en-stat-label mb-0">Grievances</span><div class="en-stat-icon {% if pending_grievances > 0 %}en-bg-red{% else %}en-bg-green{% endif %}" style="width:34px;height:34px;font-size:.95rem;"><i class="bi bi-chat-square-text-fill"></i></div></div><div class="en-stat-val">{{ pending_grievances }}</div></div></div>
+  </div>
+
+  <!-- Payment Charts Row (Super Admin & HOD) -->
+  {% if role in ('super_admin', 'college_admin', 'hod') %}
+  <div class="row g-4 mb-4">
+    {% if role in ('super_admin', 'college_admin') %}
+    <div class="col-lg-8">
+      <div class="en-card h-100">
+        <div class="en-card-head">
+          <h6 class="en-card-title"><i class="bi bi-bar-chart-steps me-2 text-success"></i>Branch-Wise Collection Comparison (INR)</h6>
+          <a href="{{ url_for('payments.index') }}" class="small text-decoration-none fw-semibold">Monitor all</a>
+        </div>
+        <div class="en-card-body" style="height:260px;"><canvas id="chartBranchCollections"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Payment Status</h6></div>
+        <div class="en-card-body" style="height:260px;"><canvas id="chartPaymentStatus"></canvas></div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-lg-8">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-wallet2 me-2 text-success"></i>Recent Branch Payments</h6><a href="{{ url_for('payments.index') }}" class="small text-decoration-none fw-semibold">Full history</a></div>
+        <div class="table-responsive"><table class="en-table"><thead><tr><th>Ref</th><th>Payer</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>
+          {% for p in recent_payments %}
+            <tr><td class="font-monospace small fw-bold">{{ p.payment_ref }}</td><td>{{ p.payer_name }}</td><td class="small">{{ p.description[:28] }}</td><td class="fw-bold">₹{{ "{:,.0f}".format(p.amount) }}</td><td><span class="en-pill {% if p.status=='SUCCESS' %}pill-green{% elif p.status=='FAILED' %}pill-red{% else %}pill-amber{% endif %}">{{ p.status }}</span></td><td>{% if p.receipt_id %}<a href="{{ url_for('payments.receipt_pdf', receipt_id=p.receipt_id) }}" class="btn btn-sm btn-soft py-0 px-2"><i class="bi bi-download"></i></a>{% else %}-{% endif %}</td></tr>
+          {% else %}<tr><td colspan="6" class="text-center text-muted py-4">No payments recorded for this branch yet.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Branch Payment Status</h6></div>
+        <div class="en-card-body" style="height:260px;"><canvas id="chartPaymentStatus"></canvas></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Super Admin Branch & HOD Summary Table -->
+  {% if role in ('super_admin', 'college_admin') and branch_comparison %}
+  <div class="en-card mb-4">
+    <div class="en-card-head">
+      <h6 class="en-card-title"><i class="bi bi-diagram-3-fill me-2 text-primary"></i>Branch-Wise Performance &amp; HOD Accounts</h6>
+      {% if role == 'super_admin' %}<a href="{{ url_for('branches.index') }}" class="btn btn-royal btn-sm">Manage Branches &amp; HODs</a>{% endif %}
+    </div>
+    <div class="table-responsive"><table class="en-table">
+      <thead><tr><th>Branch</th><th>HOD Account</th><th>Students</th><th>Collected</th><th>Today</th><th>Pending / Failed</th><th>Status</th><th class="text-end">Dashboard</th></tr></thead>
+      <tbody>
+        {% for b in branch_comparison %}
+          <tr>
+            <td><div class="fw-bold">{{ b.code }}</div><small class="text-muted">{{ b.short_name }}</small></td>
+            <td>{% if b.hod_username %}<div class="small fw-semibold">{{ b.hod_name }}</div><small class="font-monospace text-muted">{{ b.hod_username }}</small>{% else %}<span class="text-muted small">Unassigned</span>{% endif %}</td>
+            <td>{{ b.student_count }}</td>
+            <td class="fw-bold text-success">₹{{ "{:,.0f}".format(b.collected) }}</td>
+            <td class="small text-primary fw-semibold">₹{{ "{:,.0f}".format(b.today_collected) }}</td>
+            <td class="small"><span class="en-pill pill-amber">{{ b.pending_count }} P</span> <span class="en-pill pill-red">{{ b.failed_count }} F</span></td>
+            <td>{% if b.is_active %}<span class="en-pill pill-green">Active</span>{% else %}<span class="en-pill pill-red">Inactive</span>{% endif %}</td>
+            <td class="text-end"><a href="{{ url_for('dashboard.index', branch_id=b.id) }}" class="btn btn-sm btn-soft py-1 px-2">View</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% endif %}
+
+  <!-- Charts Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <div class="en-card h-100">
+        <div class="en-card-head">
+          <h6 class="en-card-title"><i class="bi bi-activity me-2 text-primary"></i>Attendance Trend (Recent Working Days)</h6>
+          <span class="en-pill pill-blue">{{ today_metrics.present }}/{{ today_metrics.total }} on {{ today_metrics.date }}</span>
+        </div>
+        <div class="en-card-body" style="height:280px;"><canvas id="chartAttendanceTrend"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Avg Academic Score</h6></div>
+        <div class="en-card-body" style="height:280px;"><canvas id="chartPerformance"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics + Alerts Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Department Attendance %</h6></div>
+        <div class="en-card-body" style="height:240px;"><canvas id="chartDeptComparison"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="en-card h-100">
+        <div class="en-card-head">
+          <h6 class="en-card-title"><i class="bi bi-exclamation-triangle-fill me-2 text-danger"></i>Shortage Alerts (&lt;{{ threshold|int }}%) — {{ shortage_count }} Student(s)</h6>
+          <a href="{{ url_for('attendance.shortage') }}" class="small text-decoration-none fw-semibold">Full list</a>
+        </div>
+        <div class="table-responsive"><table class="en-table"><thead><tr><th>Roll No</th><th>Student</th><th>Branch</th><th>Attendance</th><th>Needed</th></tr></thead><tbody>
+          {% for st in shortage_preview %}
+            <tr><td class="fw-bold">{{ st.roll_no }}</td><td>{{ st.full_name }}</td><td><span class="en-pill pill-slate">{{ st.branch }}</span></td><td><span class="en-pill pill-red">{{ st.percentage }}%</span></td><td class="small text-muted">+{{ st.classes_needed }} classes</td></tr>
+          {% else %}<tr><td colspan="5" class="text-center text-muted py-4">No students below {{ threshold|int }}% threshold.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity & Notices -->
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="en-card">
+        <div class="en-card-head"><h6 class="en-card-title">Recent Attendance Logs</h6><a href="{{ url_for('attendance.index') }}" class="small text-decoration-none">View register</a></div>
+        <div class="table-responsive"><table class="en-table"><thead><tr><th>Roll No</th><th>Student</th><th>Subject</th><th>Period</th><th>Source</th><th>Status</th></tr></thead><tbody>
+          {% for r in recent_attendance %}
+            <tr><td class="fw-bold">{{ r.roll_no }}</td><td>{{ r.full_name }}</td><td><span class="en-pill pill-blue">{{ r.subject_code }}</span></td><td class="small">{{ r.class_date }} P{{ r.period_no }}</td><td class="small">{% if r.source == 'AI-Face' %}<span class="text-primary fw-semibold"><i class="bi bi-cpu"></i> AI ({{ r.confidence_score or '-' }}%)</span>{% else %}{{ r.source }}{% endif %}</td><td><span class="en-pill {% if r.status == 'Present' %}pill-green{% elif r.status == 'Absent' %}pill-red{% else %}pill-amber{% endif %}">{{ r.status }}</span></td></tr>
+          {% endfor %}
+        </tbody></table></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="en-card h-100">
+        <div class="en-card-head"><h6 class="en-card-title">Recent Notices</h6><a href="{{ url_for('notices.index') }}" class="small text-decoration-none">All notices</a></div>
+        <div class="en-card-body p-0">
+          {% for n in notices %}
+            <div class="px-3 py-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <span class="fw-bold small">{% if n.is_pinned %}<i class="bi bi-pin-angle-fill text-primary me-1"></i>{% endif %}{{ n.title }}</span>
+                <span class="en-pill {% if n.priority == 'High' %}pill-red{% else %}pill-blue{% endif %}">{{ n.category }}</span>
+              </div>
+              <p class="text-muted small mb-1 mt-1">{{ n.body[:90] }}…</p>
+              <small class="text-muted" style="font-size:0.72rem;">By {{ n.author_name }} &bull; {{ n.created_at[:10] }}</small>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/charts.js') }}"></script>{% endblock %}

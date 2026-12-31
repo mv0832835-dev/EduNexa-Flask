@@ -1,0 +1,91 @@
+<!-- Reusable Dynamic QR Code Payment Popup -->
+<div class="modal fade" id="enQrPayModal" tabindex="-1" aria-labelledby="enQrPayModalLabel" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 470px;">
+    <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+      <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #0b1f44 0%, #1d4ed8 100%);">
+        <div>
+          <h6 class="modal-title fw-bold mb-0" id="enQrPayModalLabel"><i class="bi bi-qr-code-scan me-2"></i>Secure UPI QR Payment</h6>
+          <small class="text-white-50" id="qrPayBranchLabel">EduNexa Payment Gateway</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <!-- Loading State -->
+        <div id="qrPayLoading" class="py-5">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <div class="fw-semibold">Generating unique transaction &amp; dynamic QR code…</div>
+        </div>
+
+        <!-- Error State -->
+        <div id="qrPayError" class="d-none py-4">
+          <i class="bi bi-exclamation-octagon-fill text-danger display-5 d-block mb-2"></i>
+          <div class="fw-bold text-danger mb-1">Could not initiate payment</div>
+          <div class="small text-muted" id="qrPayErrorMsg"></div>
+        </div>
+
+        <!-- Active / Pending / Final State -->
+        <div id="qrPayBody" class="d-none">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge rounded-pill px-3 py-2" id="qrPayStatusBadge">PENDING</span>
+            <small class="text-muted fw-semibold" id="qrPayCountdown"><i class="bi bi-clock me-1"></i>--:--</small>
+          </div>
+
+          <div class="fs-2 fw-extrabold mb-0" id="qrPayAmount" style="color: var(--en-text);">₹0.00</div>
+          <div class="small text-muted mb-3" id="qrPayDesc">Fee Payment</div>
+
+          <!-- QR Container -->
+          <div id="qrImageWrap" class="p-3 bg-white rounded-4 border d-inline-block shadow-sm mb-3">
+            <img id="qrPayImg" src="" alt="Dynamic UPI Payment QR Code" width="210" height="210" style="display:block;">
+          </div>
+
+          <!-- Transaction Metadata -->
+          <div class="rounded-3 p-2 mb-3 text-start small" style="background: rgba(29,78,216,0.06); border: 1px solid rgba(29,78,216,0.12);">
+            <div class="d-flex justify-content-between"><span class="text-muted">Payment Ref:</span><span class="fw-bold font-monospace" id="qrPayRef">-</span></div>
+            <div class="d-flex justify-content-between"><span class="text-muted">Transaction ID:</span><span class="fw-semibold font-monospace" id="qrPayTxnRef">-</span></div>
+            <div class="d-flex justify-content-between d-none" id="qrPayUtrRow"><span class="text-muted">UTR / Gateway ID:</span><span class="fw-semibold font-monospace text-success" id="qrPayUtr">-</span></div>
+          </div>
+
+          <!-- UPI App Deep-Link Buttons -->
+          <div id="qrUpiApps" class="mb-3">
+            <div class="text-muted small fw-semibold mb-2">Scan QR or tap a UPI app on mobile:</div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+              <a id="upiLinkGpay" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-google me-1"></i>GPay</a>
+              <a id="upiLinkPhonepe" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-phone me-1"></i>PhonePe</a>
+              <a id="upiLinkPaytm" href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-wallet2 me-1"></i>Paytm</a>
+              <a id="upiLinkAny" href="#" class="btn btn-sm btn-soft rounded-pill px-3"><i class="bi bi-arrow-up-right-circle me-1"></i>Any UPI</a>
+            </div>
+          </div>
+
+          <!-- Server-Side Verification Warning -->
+          <div id="qrGatewayNotice" class="alert alert-warning py-2 px-3 small text-start border-0 rounded-3 mb-3">
+            <i class="bi bi-shield-lock-fill me-1"></i>
+            Status updates automatically <strong>only after server-side payment gateway verification</strong> (webhook/API). Scanning alone never marks a payment successful.
+          </div>
+
+          <!-- Success Receipt Actions -->
+          <div id="qrSuccessActions" class="d-none mb-2">
+            <div class="alert alert-success border-0 rounded-3 py-2 small mb-2">
+              <i class="bi bi-check-circle-fill me-1"></i>Payment verified by server! Receipt <strong id="qrReceiptNo">-</strong> generated.
+            </div>
+            <div class="d-flex gap-2 justify-content-center">
+              <a id="qrReceiptViewBtn" href="#" class="btn btn-royal btn-sm"><i class="bi bi-receipt me-1"></i>View / Print Receipt</a>
+              <a id="qrReceiptPdfBtn" href="#" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
+            </div>
+          </div>
+
+          <!-- Failed State Actions -->
+          <div id="qrFailedActions" class="d-none mb-2">
+            <div class="alert alert-danger border-0 rounded-3 py-2 small mb-2" id="qrFailedReason">Payment failed.</div>
+            <button type="button" class="btn btn-royal btn-sm" id="qrRetryBtn"><i class="bi bi-arrow-clockwise me-1"></i>Start New Payment</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between border-0 pt-0 px-4 pb-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-royal btn-sm rounded-3" id="qrVerifyNowBtn" onclick="window.verifyActiveQrPayment()">
+          <i class="bi bi-shield-check me-1"></i>Check Gateway Status
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

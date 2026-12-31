@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Parent Portal{% endblock %}
+{% block content %}
+<div class="en-hero mb-4">
+  <div class="position-relative" style="z-index:1;">
+    <div class="badge bg-light bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">Parent / Guardian Portal &bull; {{ relation }}</div>
+    <h2 class="fw-bold mb-1">{% if ward %}{{ ward.full_name }} ({{ ward.roll_no }}){% else %}No Ward Linked{% endif %}</h2>
+    <p class="mb-0 text-white-50">{% if ward %}{{ ward.department_name }} &bull; Semester {{ ward.semester_no }} ({{ ward.section }}) &bull; {{ ward.ay_label }}{% endif %}</p>
+  </div>
+</div>
+
+{% if ward and att_summary.total > 0 and att_summary.percentage < threshold %}
+  <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4"><i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Attendance Alert:</strong> Your ward's attendance is <b>{{ att_summary.percentage }}%</b>, below the required {{ threshold|int }}% threshold.</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Attendance</div><div class="en-stat-val">{{ att_summary.percentage }}%</div><small class="text-muted">{{ att_summary.attended }}/{{ att_summary.total }} classes</small></div><div class="en-stat-icon {% if att_summary.percentage >= threshold %}en-bg-green{% else %}en-bg-red{% endif %}"><i class="bi bi-calendar-check-fill"></i></div></div></div>
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Fee Balance Due</div><div class="en-stat-val {% if fee_balance > 0 %}text-danger{% else %}text-success{% endif %}">₹{{ "{:,.0f}".format(fee_balance) }}</div><small class="text-muted">Paid: ₹{{ "{:,.0f}".format(fee_paid) }}</small></div><div class="en-stat-icon {% if fee_balance > 0 %}en-bg-amber{% else %}en-bg-green{% endif %}"><i class="bi bi-wallet2"></i></div></div></div>
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Subjects Tracked</div><div class="en-stat-val">{{ breakdown|length }}</div><small class="text-muted">Active semester</small></div><div class="en-stat-icon en-bg-blue"><i class="bi bi-book-fill"></i></div></div></div>
+  <div class="col-6 col-xl-3"><div class="en-card en-stat"><div><div class="en-stat-label">Upcoming Holidays</div><div class="en-stat-val">{{ upcoming_holidays|length }}</div><small class="text-muted">Campus calendar</small></div><div class="en-stat-icon en-bg-navy"><i class="bi bi-calendar-heart"></i></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="en-card h-100">
+      <div class="en-card-head"><h6 class="en-card-title">Ward Subject Attendance</h6></div>
+      <div class="table-responsive"><table class="en-table"><thead><tr><th>Subject</th><th>Attended</th><th>Total</th><th>%</th></tr></thead><tbody>
+        {% for b in breakdown %}<tr><td><b>{{ b.code }}</b><div class="small text-muted">{{ b.name[:26] }}</div></td><td>{{ b.attended }}</td><td>{{ b.total }}</td><td><span class="en-pill {% if b.is_shortage %}pill-red{% else %}pill-green{% endif %}">{{ b.percentage }}%</span></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">No records yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="en-card h-100">
+      <div class="en-card-head"><h6 class="en-card-title">Fee Ledger Summary</h6><a href="{{ url_for('fees.index') }}" class="small text-decoration-none fw-semibold">Manage / Pay</a></div>
+      <div class="table-responsive"><table class="en-table"><thead><tr><th>Fee Head</th><th>Due</th><th>Balance</th><th>Status</th></tr></thead><tbody>
+        {% for f in fees %}<tr><td class="small fw-semibold">{{ f.title }}</td><td class="small">{{ f.due_date }}</td><td class="fw-bold">₹{{ "{:,.0f}".format(f.total_amount - f.paid_amount) }}</td><td><span class="en-pill {% if f.status=='Paid' %}pill-green{% elif f.status=='Overdue' %}pill-red{% elif f.status=='Partial' %}pill-amber{% else %}pill-slate{% endif %}">{{ f.status }}</span></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">No fees billed yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="en-card">
+      <div class="en-card-head"><h6 class="en-card-title">Recent Internal & Exam Marks</h6></div>
+      <div class="table-responsive"><table class="en-table"><thead><tr><th>Subject</th><th>Exam</th><th>Score</th><th>Grade</th></tr></thead><tbody>
+        {% for m in marks %}<tr><td><b>{{ m.subject_code }}</b></td><td class="small">{{ m.exam_name }}</td><td>{{ m.total_score }}/{{ m.max_total|int }} ({{ m.percentage }}%)</td><td><span class="en-pill {% if m.status=='Pass' %}pill-green{% else %}pill-red{% endif %}">{{ m.grade }}</span></td></tr>{% else %}<tr><td colspan="4" class="text-center text-muted py-3">No marks published yet.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="en-card">
+      <div class="en-card-head"><h6 class="en-card-title">Upcoming Holidays</h6><a href="{{ url_for('holidays.index') }}" class="small text-decoration-none">Calendar</a></div>
+      <div class="en-card-body p-0">
+        {% for h in upcoming_holidays %}<div class="px-3 py-2 border-bottom d-flex justify-content-between"><span class="small fw-semibold">{{ h.title }}</span><small class="text-primary fw-bold">{{ h.holiday_date }}</small></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

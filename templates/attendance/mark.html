@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Take Attendance{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h4 class="fw-bold mb-0">Mark Period-wise Attendance</h4><p class="text-muted small mb-0">Duplicate-protected manual roll-call with offline buffering support.</p></div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('ai_attendance.camera_page') }}" class="btn btn-soft btn-sm"><i class="bi bi-person-bounding-box me-1"></i>Switch to AI Face Scan</a>
+    <a href="{{ url_for('attendance.index') }}" class="btn btn-outline-secondary btn-sm rounded-3">View Register</a>
+  </div>
+</div>
+
+<!-- Selector -->
+<form method="get" class="en-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Department</label><select name="department_id" class="form-select form-select-sm" onchange="this.form.submit()">{% for d in departments %}<option value="{{ d.id }}" {% if selected_dept==d.id|string %}selected{% endif %}>{{ d.code }} — {{ d.short_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Subject</label><select name="subject_id" class="form-select form-select-sm" onchange="this.form.submit()">{% for s in subjects %}<option value="{{ s.id }}" {% if selected_subj==s.id|string %}selected{% endif %}>{{ s.code }} — {{ s.name }}</option>{% else %}<option value="">No subjects in dept</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Date</label><input type="date" name="date" value="{{ selected_date }}" class="form-control form-control-sm" onchange="this.form.submit()"></div>
+    <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Period (1–7)</label><select name="period_no" class="form-select form-select-sm" onchange="this.form.submit()">{% for p in range(1,8) %}<option value="{{ p }}" {% if selected_period==p %}selected{% endif %}>Period {{ p }}</option>{% endfor %}</select></div>
+  </div>
+</form>
+
+{% if students and subjects %}
+<form method="post" id="markAttForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="subject_id" value="{{ selected_subj }}">
+  <input type="hidden" name="class_date" value="{{ selected_date }}">
+  <input type="hidden" name="period_no" value="{{ selected_period }}">
+  <div class="en-card">
+    <div class="en-card-head flex-wrap">
+      <h6 class="en-card-title">{{ students|length }} Student(s) — {{ selected_date }} &bull; Period {{ selected_period }}</h6>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success" onclick="document.querySelectorAll('.att-radio-P').forEach(r=>r.checked=true)">Mark All Present</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="bufferOffline()">Buffer Offline</button>
+        <button type="submit" class="btn btn-royal btn-sm"><i class="bi bi-save me-1"></i>Save Attendance</button>
+      </div>
+    </div>
+    <div class="table-responsive"><table class="en-table">
+      <thead><tr><th>Roll No</th><th>Student Name</th><th>Sec</th><th>Attendance Status</th></tr></thead>
+      <tbody>
+        {% for s in students %}
+          {% set cur = existing_map.get(s.id, 'Present') %}
+          <tr data-student-id="{{ s.id }}">
+            <td class="fw-bold">{{ s.roll_no }}</td>
+            <td>{{ s.full_name }}</td>
+            <td>{{ s.section }}</td>
+            <td>
+              <div class="btn-group btn-group-sm" role="group">
+                {% for st_opt, cls in [('Present','success'),('Absent','danger'),('Late','warning'),('Excused','info')] %}
+                  <input type="radio" class="btn-check att-radio-{{ st_opt[0] }}" name="status_{{ s.id }}" id="s_{{ s.id }}_{{ st_opt }}" value="{{ st_opt }}" {% if cur == st_opt %}checked{% endif %}>
+                  <label class="btn btn-outline-{{ cls }}" for="s_{{ s.id }}_{{ st_opt }}">{{ st_opt }}</label>
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</form>
+{% else %}
+  <div class="en-card en-empty"><i class="bi bi-people"></i><p>Select a department with enrolled students and subjects to mark attendance.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+function bufferOffline() {
+  const subj = {{ selected_subj or 0 }};
+  const dt = "{{ selected_date }}";
+  const period = {{ selected_period }};
+  let count = 0;
+  document.querySelectorAll("tr[data-student-id]").forEach((tr) => {
+    const sid = Number(tr.getAttribute("data-student-id"));
+    const checked = tr.querySelector("input[type=radio]:checked");
+    if (sid && checked) {
+      EduOfflineQueue.enqueue({ student_id: sid, subject_id: subj, class_date: dt, period_no: period, status: checked.value });
+      count++;
+    }
+  });
+  showToast(`Buffered ${count} entries locally for offline sync.`, "info");
+}
+</script>
+{% endblock %}
